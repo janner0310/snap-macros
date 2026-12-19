@@ -20,6 +20,8 @@ import {
 import { addEntry, addPendingPhoto, getPendingPhoto, newId, removePendingPhoto } from '@/db';
 import { aiConfigured, aiErrorMessage, analyzeFood, type AiResult } from '@/lib/ai';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
+import { recognizeFood, recognizerAvailable, warmUpRecognizer } from '@/lib/foodRecognizer';
+import { guessToItem, type Guess } from '@/lib/guess';
 import { deletePhoto, readPhotoBase64, storePendingPhoto, toJpegBase64 } from '@/lib/photos';
 import { cap, colors, SLOTS, type Slot } from '@/theme';
 
@@ -29,6 +31,7 @@ type State =
   | { kind: 'choose' }
   | { kind: 'loading' }
   | { kind: 'review'; title: string; items: Item[]; ask: string }
+  | { kind: 'guesses'; guesses: Guess[]; offline: boolean; canQueue: boolean }
   | { kind: 'queued' }
   | { kind: 'error'; message: string; canQueue: boolean; canRetry?: boolean };
 
@@ -62,20 +65,69 @@ export default function PhotoScreen() {
   const [text, setText] = useState('');
   const [extra, setExtra] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '' });
   const [saving, setSaving] = useState(false);
-  const photo = useRef<{ base64: string | null; pendingId: string | null; fileUri: string | null }>({ base64: null, pendingId: null, fileUri: null });
+  const [onDevice, setOnDevice] = useState(false);
+  const photo = useRef<{ base64: string | null; pendingId: string | null; fileUri: string | null; uri: string | null }>({
+    base64: null,
+    pendingId: null,
+    fileUri: null,
+    uri: null,
+  });
 
-  const run = useCallback(async (base64: string | null, description: string) => {
-    setState({ kind: 'loading' });
-    const out = await analyzeFood({ imageBase64: base64 ?? undefined, text: description || undefined });
-    if (out.ok) {
-      const r = out.result;
-      if (r.kind === 'drink' || r.kind === 'supplement') setSlot(r.kind);
-      setState({ kind: 'review', title: r.title, items: toItems(r), ask: r.ask });
-    } else {
-      const canQueue = out.error === 'offline' && !!base64 && !photo.current.pendingId;
-      setState({ kind: 'error', message: aiErrorMessage(out.error, out.detail), canQueue, canRetry: out.error !== 'no_key' && (!!base64 || !!description) });
+  // Load the on-device model in the background, and find out whether it can run here.
+  useEffect(() => {
+    warmUpRecognizer();
+    recognizerAvailable().then(setOnDevice);
+  }, []);
+
+  /** Recognize the current photo on the phone. Returns false if that isn't possible here. */
+  const tryOnDevice = useCallback(async (offline: boolean) => {
+    const uri = photo.current.uri;
+    if (!uri) return false;
+    try {
+      const guesses = await recognizeFood(uri);
+      if (!guesses) return false;
+      setState({ kind: 'guesses', guesses, offline, canQueue: offline && aiConfigured() && !photo.current.pendingId });
+      return true;
+    } catch (e) {
+      console.warn('On-device recognition failed:', e);
+      return false;
     }
   }, []);
+
+  const run = useCallback(
+    async (base64: string | null, description: string) => {
+      setState({ kind: 'loading' });
+      // No Gemini key: recognize the photo on the phone instead.
+      if (base64 && !description && !aiConfigured() && (await tryOnDevice(false))) return;
+      const out = await analyzeFood({ imageBase64: base64 ?? undefined, text: description || undefined });
+      if (out.ok) {
+        const r = out.result;
+        if (r.kind === 'drink' || r.kind === 'supplement') setSlot(r.kind);
+        setState({ kind: 'review', title: r.title, items: toItems(r), ask: r.ask });
+        return;
+      }
+      // Offline: fall back to the phone's own model.
+      if (out.error === 'offline' && base64 && (await tryOnDevice(true))) return;
+      const canQueue = out.error === 'offline' && !!base64 && !photo.current.pendingId;
+      setState({ kind: 'error', message: aiErrorMessage(out.error, out.detail), canQueue, canRetry: out.error !== 'no_key' && (!!base64 || !!description) });
+    },
+    [tryOnDevice],
+  );
+
+  const chooseGuess = (g: Guess) => {
+    const it = guessToItem(g);
+    if (it) {
+      setState({
+        kind: 'review',
+        title: g.label,
+        items: [{ name: it.name, portion: it.portion, g0: it.grams, g: String(r0(it.grams)), kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, conf: it.confidence }],
+        ask: 'Estimated on your phone from a typical portion. Check the grams, and add any oil, butter or sauce below.',
+      });
+    } else {
+      setExtra({ name: g.label, kcal: '', protein: '', carbs: '', fat: '' });
+      setState({ kind: 'review', title: g.label, items: [], ask: "There's no nutrition data for this dish yet. Fill in kcal and macros below and tap Add, or search the food list instead." });
+    }
+  };
 
   // Opened from the "waiting photos" banner: load the saved photo and analyze it.
   useEffect(() => {
@@ -88,7 +140,7 @@ export default function PhotoScreen() {
         setState({ kind: 'error', message: 'That photo is no longer on this phone.', canQueue: false });
         return;
       }
-      photo.current = { base64: b64, pendingId: p.id, fileUri: p.fileUri };
+      photo.current = { base64: b64, pendingId: p.id, fileUri: p.fileUri, uri: p.fileUri };
       setDate(p.date);
       if (SLOTS.includes(p.slot as Slot)) setSlot(p.slot as Slot);
       setImageUri(p.fileUri);
@@ -115,7 +167,7 @@ export default function PhotoScreen() {
     setState({ kind: 'loading' });
     try {
       const b64 = await toJpegBase64(a.uri, a.width);
-      photo.current = { base64: b64, pendingId: null, fileUri: null };
+      photo.current = { base64: b64, pendingId: null, fileUri: null, uri: a.uri };
       run(b64, text.trim());
     } catch {
       setState({ kind: 'error', message: "Couldn't read that photo. Try another one.", canQueue: false });
@@ -184,7 +236,11 @@ export default function PhotoScreen() {
           <View>
             {!aiConfigured() && (
               <View style={s.notice}>
-                <Text style={s.noticeText}>{aiErrorMessage('no_key')}</Text>
+                <Text style={s.noticeText}>
+                  {onDevice
+                    ? 'Photos are recognized on your phone, no internet needed. For detailed estimates of mixed meals, add a Gemini API key (see .env.example).'
+                    : aiErrorMessage('no_key')}
+                </Text>
               </View>
             )}
             <View style={s.bigRow}>
@@ -204,7 +260,11 @@ export default function PhotoScreen() {
                 <Text style={s.btnText}>Go</Text>
               </Pressable>
             </View>
-            <Text style={s.hint}>Photos taken offline are saved and analyzed when you&apos;re back online.</Text>
+            <Text style={s.hint}>
+              {onDevice
+                ? 'Works offline: your phone recognizes the dish and suggests a typical portion.'
+                : 'Photos taken offline are saved and analyzed when you\u2019re back online.'}
+            </Text>
           </View>
         )}
 
@@ -225,6 +285,42 @@ export default function PhotoScreen() {
             <Pressable style={s.btn} onPress={() => router.dismissAll()}>
               <Text style={s.btnText}>Done</Text>
             </Pressable>
+          </View>
+        )}
+
+        {state.kind === 'guesses' && (
+          <View>
+            <Text style={s.title}>{state.guesses.length ? 'Is it one of these?' : "Couldn't recognize this"}</Text>
+            <Text style={s.hint}>
+              {state.offline ? "You're offline, so your phone recognized it. " : 'Recognized on your phone. '}
+              {state.guesses.length ? 'Tap the closest match, then check the portion.' : 'Search the food list or add it by hand.'}
+            </Text>
+            {state.guesses.map((g) => {
+              const it = guessToItem(g);
+              return (
+                <Pressable key={g.label} style={({ pressed }) => [s.guess, pressed && { opacity: 0.8 }]} onPress={() => chooseGuess(g)}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.guessName}>{g.label}</Text>
+                    <Text style={s.meta}>{it ? `about ${r0(it.kcal)} kcal · ${g.dish?.servingLabel}` : "no nutrition data, you'll enter it"}</Text>
+                  </View>
+                  <View style={s.pct}>
+                    <Text style={s.pctText}>{r0(g.score * 100)}%</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.mute} />
+                </Pressable>
+              );
+            })}
+            <Pressable style={[s.btn, s.btnSec]} onPress={() => router.replace({ pathname: '/add', params: { date, slot } })}>
+              <Text style={[s.btnText, { color: colors.ink }]}>None of these: search the food list</Text>
+            </Pressable>
+            <Pressable style={[s.btn, s.btnSec]} onPress={() => setState({ kind: 'review', title: 'Meal', items: [], ask: '' })}>
+              <Text style={[s.btnText, { color: colors.ink }]}>Add items by hand</Text>
+            </Pressable>
+            {state.canQueue && (
+              <Pressable style={[s.btn, s.btnSec]} onPress={queue}>
+                <Text style={[s.btnText, { color: colors.ink }]}>Save photo for a detailed AI estimate later</Text>
+              </Pressable>
+            )}
           </View>
         )}
 
@@ -360,6 +456,10 @@ const s = StyleSheet.create({
   gram: { paddingRight: 24 },
   gUnit: { position: 'absolute', right: 10, color: colors.mute },
   meta: { color: colors.mute, fontSize: 13, marginTop: 6 },
+  guess: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, marginTop: 10 },
+  guessName: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  pct: { backgroundColor: '#E6EFEA', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
+  pctText: { color: colors.deep, fontWeight: '800', fontSize: 13 },
   ask: { backgroundColor: '#FFF4C7', borderRadius: 12, padding: 12, marginTop: 4 },
   askText: { color: colors.ink, fontSize: 15 },
   extra: { backgroundColor: colors.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: colors.line },

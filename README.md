@@ -7,13 +7,12 @@ An offline-first nutrition tracker for gym goers, built with Expo (React Native)
 - **Add food:** search a built-in offline food database (no internet needed), pick grams or servings, add foods by hand, and log recent foods again with one tap
 - **History:** daily totals, plus your 7-day average calories and protein
 - **Barcode scanner:** scan packaged food to get its nutrition from Open Food Facts. Scanned products are saved on the phone, so they work offline next time.
-- **Photo recognition:** take or pick a meal photo (or type what you ate) and AI estimates each item's grams and macros. You review and adjust before saving. Photos taken offline are kept on the phone and analyzed when you're back online.
+- **Photo recognition:** take or pick a meal photo (or type what you ate) and AI estimates each item's grams and macros. You review and adjust before saving. Without a Gemini key, or when you're offline, the phone recognizes the dish itself (Google's on-device AIY food model, about 2,000 dishes) and suggests a typical portion. This needs a development build, not Expo Go.
 - **Goals:** calorie and macro targets
 - **Cloud backup and sync (optional):** sign in on the Account tab to back up your log, goals and scanned products to your own Supabase project and sync them across phones. Everything keeps working offline and syncs when you're back online.
 - All data is stored on the phone in SQLite first
 
 ## Next
-- On-device food recognition that works fully offline
 - Moving the AI call behind a backend before publishing
 
 ## Run it
@@ -26,6 +25,17 @@ An offline-first nutrition tracker for gym goers, built with Expo (React Native)
    npx expo start
    ```
 5. Scan the QR code with Expo Go (Android) or the Camera app (iPhone).
+
+## Development build (needed for offline photo recognition)
+Expo Go can't run the on-device food model, so install your own build of the app once:
+1. `npx eas-cli@latest login` (free Expo account)
+2. `npx eas-cli@latest build --profile development --platform android`
+3. When it finishes, scan the QR code on your phone to install the APK.
+4. Run `npx expo start` and open the app from the new build instead of Expo Go.
+
+Rebuild only after adding native libraries or changing `app.json`. Everyday code changes still reload instantly.
+
+The model (`assets/models/food_v1.tflite`) is Google's AIY food classifier from TF Hub, licensed Apache-2.0.
 
 ## Check the code
 ```
