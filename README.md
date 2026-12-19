@@ -8,7 +8,8 @@ An offline-first nutrition tracker for gym goers, built with Expo (React Native)
 - **History:** daily totals, plus your 7-day average calories and protein
 - **Barcode scanner:** scan packaged food to get its nutrition from Open Food Facts. Scanned products are saved on the phone, so they work offline next time.
 - **Photo recognition:** take or pick a meal photo (or type what you ate) and AI estimates each item's grams and macros. You review and adjust before saving. Without a Gemini key, or when you're offline, the phone recognizes the dish itself (Google's on-device AIY food model, about 2,000 dishes) and suggests a typical portion. This needs a development build, not Expo Go.
-- **Goals:** calorie and macro targets
+- **Goals and diet plan:** answer a few questions (age, height, weight, activity, goal weight, pace) and the app works out your daily calories with the Mifflin-St Jeor formula and sets protein, carbs and fat for lifting. You can still edit the targets by hand.
+- **Weight tracking:** log your weight, see it on a chart against your goal weight, your BMI and healthy weight range, your weekly trend, and an estimated date to reach your goal. Profile and weigh-ins sync with cloud backup (no database changes needed).
 - **Cloud backup and sync (optional):** sign in on the Account tab to back up your log, goals and scanned products to your own Supabase project and sync them across phones. Sign in with email or **Continue with Google**. Everything keeps working offline and syncs when you're back online.
 - All data is stored on the phone in SQLite first
 

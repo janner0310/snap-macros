@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import type { Profile, WeighIn } from '@/lib/plan';
 import type { Slot } from '@/theme';
 
 export type Entry = {
@@ -213,6 +214,57 @@ export async function saveGoals(db: SQLiteDatabase, g: Goals) {
     JSON.stringify(g),
     Date.now(),
   ]);
+  changed();
+}
+
+// --- Body profile and weigh-ins ---
+// Both live in the settings table, which already syncs: the profile under 'profile',
+// and one row per day under 'weight:YYYY-MM-DD'. A deleted weigh-in keeps its row
+// with an empty value so the delete reaches other phones.
+
+export async function getProfile(db: SQLiteDatabase): Promise<Profile | null> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'profile'");
+  if (!row?.value) return null;
+  try {
+    return JSON.parse(row.value) as Profile;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveProfile(db: SQLiteDatabase, p: Profile) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('profile', ?, ?, 1)", [
+    JSON.stringify(p),
+    Date.now(),
+  ]);
+  changed();
+}
+
+/** All weigh-ins, oldest first. */
+export async function listWeighIns(db: SQLiteDatabase): Promise<WeighIn[]> {
+  const rows = await db.getAllAsync<{ key: string; value: string }>(
+    "SELECT key, value FROM settings WHERE key LIKE 'weight:%' AND value != '' ORDER BY key",
+  );
+  const out: WeighIn[] = [];
+  for (const r of rows) {
+    const kg = parseFloat(r.value);
+    if (Number.isFinite(kg) && kg > 0) out.push({ date: r.key.slice(7), kg });
+  }
+  return out;
+}
+
+/** One weigh-in per day: saving again on the same day replaces it. */
+export async function saveWeighIn(db: SQLiteDatabase, date: string, kg: number) {
+  await db.runAsync('INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES (?, ?, ?, 1)', [
+    `weight:${date}`,
+    String(Math.round(kg * 10) / 10),
+    Date.now(),
+  ]);
+  changed();
+}
+
+export async function deleteWeighIn(db: SQLiteDatabase, date: string) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES (?, '', ?, 1)", [`weight:${date}`, Date.now()]);
   changed();
 }
 
