@@ -17,7 +17,11 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "package": "com.jannerous.snapmacros"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -43,6 +47,16 @@
       ],
       "react-native-fast-tflite",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "87a0de47-8a6d-4e43-8f76-c2abceb0acba"
+      }
+    }
   }
 }
