@@ -1,9 +1,14 @@
 import { Stack } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
+import * as WebBrowser from 'expo-web-browser';
 import { SyncManager } from '@/components/SyncManager';
 import { migrate } from '@/db';
 import { colors } from '@/theme';
+
+// On web, Google sign-in opens in a popup that loads this app at /auth-callback; this
+// hands the result back to the main window and closes the popup. No-op on phones.
+WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
   return (
@@ -15,6 +20,7 @@ export default function RootLayout() {
         <Stack.Screen name="add" options={{ title: 'Add food', presentation: 'modal' }} />
         <Stack.Screen name="scan" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="photo" options={{ title: 'Photo', presentation: 'modal' }} />
+        <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
       </Stack>
     </SQLiteProvider>
   );

@@ -9,7 +9,7 @@ An offline-first nutrition tracker for gym goers, built with Expo (React Native)
 - **Barcode scanner:** scan packaged food to get its nutrition from Open Food Facts. Scanned products are saved on the phone, so they work offline next time.
 - **Photo recognition:** take or pick a meal photo (or type what you ate) and AI estimates each item's grams and macros. You review and adjust before saving. Without a Gemini key, or when you're offline, the phone recognizes the dish itself (Google's on-device AIY food model, about 2,000 dishes) and suggests a typical portion. This needs a development build, not Expo Go.
 - **Goals:** calorie and macro targets
-- **Cloud backup and sync (optional):** sign in on the Account tab to back up your log, goals and scanned products to your own Supabase project and sync them across phones. Everything keeps working offline and syncs when you're back online.
+- **Cloud backup and sync (optional):** sign in on the Account tab to back up your log, goals and scanned products to your own Supabase project and sync them across phones. Sign in with email or **Continue with Google**. Everything keeps working offline and syncs when you're back online.
 - All data is stored on the phone in SQLite first
 
 ## Next
@@ -36,6 +36,16 @@ Expo Go can't run the on-device food model, so install your own build of the app
 Rebuild only after adding native libraries or changing `app.json`. Everyday code changes still reload instantly.
 
 The model (`assets/models/food_v1.tflite`) is Google's AIY food classifier from TF Hub, licensed Apache-2.0.
+
+## Google sign-in (optional)
+The Account tab has a **Continue with Google** button. It stays switched off (and says so) until Google is turned on in your Supabase project:
+1. In Google Cloud, open **Google Auth Platform** (https://console.cloud.google.com/auth/overview) and set up the consent screen: app name, your support email, **Audience: External**. While it's in **Testing**, add the Google accounts that may sign in under **Test users**.
+2. Under **Clients**, create an OAuth client of type **Web application**. Under **Authorized redirect URIs**, add the callback URL shown on Supabase's Google provider page (`https://<your-project>.supabase.co/auth/v1/callback`). Copy the client ID and secret.
+3. In Supabase, open **Authentication -> Sign In / Providers -> Google**, turn it on, paste the client ID and secret, and save.
+4. In Supabase, open **Authentication -> URL Configuration** and add these **Redirect URLs**: `snapmacros://**` (the phone app) and `http://localhost:8081/**` (the web preview).
+5. Google sign-in uses `expo-web-browser`, so it needs a development build made after this feature was added.
+
+No key goes in `.env.local` for this: the client secret stays in Supabase.
 
 ## Check the code
 ```

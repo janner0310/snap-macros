@@ -46,7 +46,8 @@
         }
       ],
       "react-native-fast-tflite",
-      "expo-font"
+      "expo-font",
+      "expo-web-browser"
     ],
     "extra": {
       "router": {

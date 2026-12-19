@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { signInWithGoogle } from '@/lib/googleAuth';
 import { cloudConfigured, supabase } from '@/lib/supabase';
 import { syncNow, useSyncStatus } from '@/lib/sync';
 import { colors } from '@/theme';
@@ -20,6 +21,7 @@ export default function Account() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   if (!cloudConfigured || !supabase) {
@@ -63,6 +65,19 @@ export default function Account() {
     }
   };
 
+  const google = async () => {
+    setGoogleBusy(true);
+    setNote(null);
+    try {
+      const res = await signInWithGoogle();
+      if (!res.ok && !res.cancelled) setNote(res.message);
+    } catch {
+      setNote("Couldn't reach Google. Check your connection and try again.");
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
   const signOut = () => {
     const go = async () => {
       await client.auth.signOut();
@@ -81,6 +96,26 @@ export default function Account() {
         <Ionicons name="cloud-upload-outline" size={48} color={colors.deep} />
         <Text style={s.title}>Back up your log</Text>
         <Text style={s.body}>Sign in to back up your food log, goals and scanned products, and sync them across your phones.</Text>
+        <Pressable
+          style={[s.btn, s.google, (busy || googleBusy) && { opacity: 0.5 }]}
+          disabled={busy || googleBusy}
+          onPress={google}
+          accessibilityRole="button"
+          accessibilityLabel="Continue with Google">
+          {googleBusy ? (
+            <ActivityIndicator color={colors.ink} />
+          ) : (
+            <>
+              <Ionicons name="logo-google" size={20} color="#4285F4" />
+              <Text style={[s.btnText, { color: colors.ink }]}>Continue with Google</Text>
+            </>
+          )}
+        </Pressable>
+        <View style={s.or}>
+          <View style={s.orLine} />
+          <Text style={s.orText}>or use email</Text>
+          <View style={s.orLine} />
+        </View>
         <TextInput
           style={s.input}
           placeholder="Email"
@@ -92,10 +127,10 @@ export default function Account() {
         />
         <TextInput style={s.input} placeholder="Password" secureTextEntry autoComplete="password" value={password} onChangeText={setPassword} />
         {note && <Text style={s.note}>{note}</Text>}
-        <Pressable style={[s.btn, busy && { opacity: 0.5 }]} disabled={busy} onPress={() => auth('in')}>
+        <Pressable style={[s.btn, busy && { opacity: 0.5 }]} disabled={busy || googleBusy} onPress={() => auth('in')}>
           {busy ? <ActivityIndicator color={colors.white} /> : <Text style={s.btnText}>Sign in</Text>}
         </Pressable>
-        <Pressable style={[s.btn, s.btnSec, busy && { opacity: 0.5 }]} disabled={busy} onPress={() => auth('up')}>
+        <Pressable style={[s.btn, s.btnSec, busy && { opacity: 0.5 }]} disabled={busy || googleBusy} onPress={() => auth('up')}>
           <Text style={[s.btnText, { color: colors.ink }]}>Create account</Text>
         </Pressable>
         <Text style={s.small}>Your log keeps working offline either way.</Text>
@@ -141,6 +176,10 @@ const s = StyleSheet.create({
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 48, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
   note: { color: colors.ink, backgroundColor: '#FFF4C7', borderRadius: 10, padding: 10 },
   btn: { backgroundColor: colors.deep, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center' },
+  google: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', gap: 10 },
+  or: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 4 },
+  orLine: { flex: 1, height: 1, backgroundColor: colors.line },
+  orText: { color: colors.mute, fontSize: 13 },
   btnSec: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
   small: { color: colors.mute, fontSize: 13 },
