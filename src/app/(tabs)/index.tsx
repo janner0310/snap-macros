@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MacroBar } from '@/components/MacroBar';
-import { DEFAULT_GOALS, deleteEntry, entriesForDate, getGoals, type Entry, type Goals } from '@/db';
+import { DEFAULT_GOALS, deleteEntry, entriesForDate, getGoals, listPendingPhotos, type Entry, type Goals, type PendingPhoto } from '@/db';
 import { addDays, dayLabel, r0, ymd } from '@/lib/dates';
 import { cap, colors, SLOTS } from '@/theme';
 
@@ -15,11 +15,13 @@ export default function Today() {
   const [date, setDate] = useState(ymd(new Date()));
   const [entries, setEntries] = useState<Entry[]>([]);
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
+  const [pending, setPending] = useState<PendingPhoto[]>([]);
 
   const load = useCallback(async () => {
-    const [e, g] = await Promise.all([entriesForDate(db, date), getGoals(db)]);
+    const [e, g, p] = await Promise.all([entriesForDate(db, date), getGoals(db), listPendingPhotos(db)]);
     setEntries(e);
     setGoals(g);
+    setPending(p);
   }, [db, date]);
 
   useFocusEffect(
@@ -71,6 +73,14 @@ export default function Today() {
       </View>
 
       <ScrollView contentContainerStyle={s.body}>
+        {pending.length > 0 && (
+          <Pressable style={s.pending} onPress={() => router.push({ pathname: '/photo', params: { pendingId: pending[0].id } })}>
+            <Ionicons name="cloud-upload" size={22} color={colors.ink} />
+            <Text style={s.pendingText}>
+              {pending.length === 1 ? '1 photo is' : `${pending.length} photos are`} waiting to be analyzed. Tap when you&apos;re online.
+            </Text>
+          </Pressable>
+        )}
         <Pressable style={s.addBtn} onPress={() => router.push({ pathname: '/add', params: { date } })}>
           <Ionicons name="add-circle" size={24} color={colors.white} />
           <Text style={s.addText}>Add food</Text>
@@ -124,6 +134,8 @@ const s = StyleSheet.create({
   body: { padding: 18, paddingBottom: 40 },
   addBtn: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.deep, borderRadius: 14, height: 54, marginBottom: 20 },
   addText: { color: colors.white, fontSize: 17, fontWeight: '700' },
+  pending: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.yellow, borderRadius: 14, padding: 14, marginBottom: 14 },
+  pendingText: { flex: 1, color: colors.ink, fontWeight: '600' },
   empty: { borderWidth: 2, borderStyle: 'dashed', borderColor: colors.line, borderRadius: 16, padding: 28, alignItems: 'center' },
   emptyText: { color: colors.mute },
   slot: { color: colors.mute, fontWeight: '600', marginBottom: 4 },

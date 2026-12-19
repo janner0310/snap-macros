@@ -12,7 +12,7 @@ export type Entry = {
   protein: number;
   carbs: number;
   fat: number;
-  source: string; // 'database' | 'manual' | 'barcode' | later 'photo'
+  source: string; // 'database' | 'manual' | 'barcode' | 'photo'
 };
 
 export type Goals = { kcal: number; protein: number; carbs: number; fat: number };
@@ -33,7 +33,10 @@ export type Product = {
   fetchedAt: number;
 };
 
-const DB_VERSION = 2;
+/** A meal photo taken offline, waiting to be analyzed when the phone is back online. */
+export type PendingPhoto = { id: string; fileUri: string; date: string; slot: string; ts: number };
+
+const DB_VERSION = 3;
 
 export async function migrate(db: SQLiteDatabase) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -78,7 +81,41 @@ export async function migrate(db: SQLiteDatabase) {
     `);
     v = 2;
   }
+  if (v === 2) {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS pending_photos (
+        id TEXT PRIMARY KEY NOT NULL,
+        fileUri TEXT NOT NULL,
+        date TEXT NOT NULL,
+        slot TEXT NOT NULL,
+        ts INTEGER NOT NULL
+      );
+    `);
+    v = 3;
+  }
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
+}
+
+export function listPendingPhotos(db: SQLiteDatabase) {
+  return db.getAllAsync<PendingPhoto>('SELECT * FROM pending_photos ORDER BY ts');
+}
+
+export function getPendingPhoto(db: SQLiteDatabase, id: string) {
+  return db.getFirstAsync<PendingPhoto>('SELECT * FROM pending_photos WHERE id = ?', [id]);
+}
+
+export async function addPendingPhoto(db: SQLiteDatabase, p: PendingPhoto) {
+  await db.runAsync('INSERT INTO pending_photos (id, fileUri, date, slot, ts) VALUES (?, ?, ?, ?, ?)', [
+    p.id,
+    p.fileUri,
+    p.date,
+    p.slot,
+    p.ts,
+  ]);
+}
+
+export async function removePendingPhoto(db: SQLiteDatabase, id: string) {
+  await db.runAsync('DELETE FROM pending_photos WHERE id = ?', [id]);
 }
 
 export function getCachedProduct(db: SQLiteDatabase, barcode: string) {

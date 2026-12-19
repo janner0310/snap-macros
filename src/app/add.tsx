@@ -64,8 +64,6 @@ export default function AddFood() {
     });
   };
 
-  const comingSoon = (what: string) =>
-    Alert.alert(`${what} is coming next`, 'For now, scan the barcode, search the food list, or add it by hand.');
 
   const header = (
     <View>
@@ -78,7 +76,7 @@ export default function AddFood() {
       </View>
 
       <View style={s.capture}>
-        <Pressable style={[s.capBtn, { backgroundColor: colors.red }]} onPress={() => comingSoon('Photo recognition')}>
+        <Pressable style={[s.capBtn, { backgroundColor: colors.red }]} onPress={() => router.push({ pathname: '/photo', params: { date, slot } })}>
           <Ionicons name="camera" size={22} color={colors.white} />
           <Text style={s.capText}>Photo</Text>
         </Pressable>

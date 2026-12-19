@@ -32,6 +32,14 @@
           "cameraPermission": "Allow $(PRODUCT_NAME) to use your camera to scan food barcodes.",
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to use your camera to photograph your meals.",
+          "photosPermission": "Allow $(PRODUCT_NAME) to open meal photos from your library.",
+          "microphonePermission": false
+        }
       ]
     ]
   }
