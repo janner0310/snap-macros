@@ -29,7 +29,7 @@ export default function AuthCallback() {
 
   return (
     <View style={s.page}>
-      <ActivityIndicator color={colors.deep} size="large" />
+      <ActivityIndicator color={colors.accent} size="large" />
       <Text style={s.text}>Signing you in…</Text>
     </View>
   );

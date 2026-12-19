@@ -16,9 +16,9 @@ const PERIODS: { key: Period; label: string }[] = [
   { key: 'year', label: 'Year' },
 ];
 const MACROS = [
-  { key: 'protein', label: 'Protein', color: colors.red },
-  { key: 'carbs', label: 'Carbs', color: colors.yellow },
-  { key: 'fat', label: 'Fat', color: colors.deep },
+  { key: 'protein', label: 'Protein', color: colors.protein },
+  { key: 'carbs', label: 'Carbs', color: colors.carbs },
+  { key: 'fat', label: 'Fat', color: colors.fat },
 ] as const;
 const CHART_H = 150;
 let taps = 0;
@@ -66,13 +66,13 @@ export default function Progress() {
           <View style={s.seg}>
             {PERIODS.map((p) => (
               <Pressable key={p.key} style={[s.segBtn, period === p.key && s.segOn]} onPress={() => pick(p.key)}>
-                <Text style={[s.segText, period === p.key && { color: colors.red }]}>{p.label}</Text>
+                <Text style={[s.segText, period === p.key && { color: colors.white }]}>{p.label}</Text>
               </Pressable>
             ))}
           </View>
           <View style={s.nav}>
             <Pressable style={s.navBtn} onPress={() => setAnchor(shiftPeriod(period, anchor, -1))} accessibilityLabel={`Previous ${period}`}>
-              <Ionicons name="chevron-back" size={20} color={colors.white} />
+              <Ionicons name="chevron-back" size={20} color={colors.ink} />
             </Pressable>
             <Text style={s.navLabel}>{range.label}</Text>
             <Pressable
@@ -81,7 +81,7 @@ export default function Progress() {
               onPress={() => setAnchor(shiftPeriod(period, anchor, 1))}
               accessibilityLabel={`Next ${period}`}
             >
-              <Ionicons name="chevron-forward" size={20} color={colors.white} />
+              <Ionicons name="chevron-forward" size={20} color={colors.ink} />
             </Pressable>
           </View>
 
@@ -127,7 +127,7 @@ export default function Progress() {
                     {sum.bars.map((b) => {
                       const h = b.logged ? Math.max(4, (b.value / chartMax) * CHART_H) : 3;
                       const over = b.value > goals.kcal * 1.1;
-                      const bg = !b.logged ? colors.line : over ? colors.red : colors.deep;
+                      const bg = !b.logged ? colors.line : over ? colors.over : colors.accent;
                       const tappable = b.logged && period !== 'year';
                       return (
                         <Pressable
@@ -179,12 +179,12 @@ export default function Progress() {
               {/* Totals */}
               <View style={s.twoUp}>
                 <View style={[s.card, s.half]}>
-                  <Ionicons name="flame" size={20} color={colors.red} />
+                  <Ionicons name="flame" size={20} color={colors.carbs} />
                   <Text style={s.bigNum}>{r0(sum.totalKcal).toLocaleString()}</Text>
                   <Text style={s.smallLabel}>kcal eaten this {period}</Text>
                 </View>
                 <View style={[s.card, s.half]}>
-                  <Ionicons name="trophy" size={20} color={colors.deep} />
+                  <Ionicons name="trophy" size={20} color={colors.accent} />
                   <Text style={s.bigNum}>{sum.best ? `${r0(sum.best.protein)} g` : '–'}</Text>
                   <Text style={s.smallLabel}>
                     best protein day
@@ -226,30 +226,30 @@ export default function Progress() {
 function Chip({ icon, text }: { icon: ComponentProps<typeof Ionicons>['name']; text: string }) {
   return (
     <View style={s.chip}>
-      <Ionicons name={icon} size={14} color={colors.deep} />
+      <Ionicons name={icon} size={14} color={colors.accent} />
       <Text style={s.chipText}>{text}</Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  band: { backgroundColor: colors.red, paddingHorizontal: 16, paddingBottom: 20, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
-  title: { color: colors.white, fontSize: 26, fontWeight: '900' },
-  seg: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: 14, padding: 4, marginTop: 14 },
+  band: { paddingHorizontal: 16, paddingBottom: 4 },
+  title: { color: colors.ink, fontSize: 26, fontWeight: '800' },
+  seg: { flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 4, marginTop: 14 },
   segBtn: { flex: 1, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.white },
-  segText: { color: colors.white, fontWeight: '700', fontSize: 15 },
+  segOn: { backgroundColor: colors.accent },
+  segText: { color: colors.mute, fontWeight: '700', fontSize: 15 },
   nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
-  navBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  navLabel: { color: colors.white, fontSize: 17, fontWeight: '800' },
-  hero: { flexDirection: 'row', gap: 12, marginTop: 16 },
-  heroNum: { color: colors.white, fontSize: 30, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  heroLabel: { color: colors.white, opacity: 0.88, fontSize: 13 },
+  navBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  navLabel: { color: colors.ink, fontSize: 17, fontWeight: '800' },
+  hero: { flexDirection: 'row', gap: 12, marginTop: 14, backgroundColor: colors.card, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.line },
+  heroNum: { color: colors.ink, fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  heroLabel: { color: colors.mute, fontSize: 13 },
 
   body: { padding: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#E6EFEA', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 },
-  chipText: { color: colors.deep, fontWeight: '700', fontSize: 13 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.accentSoft, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 },
+  chipText: { color: colors.accent, fontWeight: '700', fontSize: 13 },
 
   card: { backgroundColor: colors.card, borderRadius: 18, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: colors.line },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -274,12 +274,12 @@ const s = StyleSheet.create({
 
   twoUp: { flexDirection: 'row', gap: 12 },
   half: { flex: 1 },
-  bigNum: { fontSize: 24, fontWeight: '900', color: colors.ink, marginTop: 6, fontVariant: ['tabular-nums'] },
+  bigNum: { fontSize: 24, fontWeight: '800', color: colors.ink, marginTop: 6, fontVariant: ['tabular-nums'] },
   smallLabel: { fontSize: 12, color: colors.mute, marginTop: 2 },
 
   food: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  rank: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FDE7E3', alignItems: 'center', justifyContent: 'center' },
-  rankText: { color: colors.red, fontWeight: '800' },
+  rank: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  rankText: { color: colors.accent, fontWeight: '800' },
   foodName: { fontSize: 15, fontWeight: '600', color: colors.ink },
   foodMeta: { fontSize: 12, color: colors.mute, marginTop: 2 },
   foodKcal: { fontSize: 14, fontWeight: '700', color: colors.ink },

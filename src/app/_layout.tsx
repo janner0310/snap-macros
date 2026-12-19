@@ -13,7 +13,7 @@ WebBrowser.maybeCompleteAuthSession();
 export default function RootLayout() {
   return (
     <SQLiteProvider databaseName="snapmacros.db" onInit={migrate}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <SyncManager />
       <Stack screenOptions={{ headerTintColor: colors.ink, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

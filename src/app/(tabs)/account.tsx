@@ -27,7 +27,7 @@ export default function Account() {
   if (!cloudConfigured || !supabase) {
     return (
       <ScrollView contentContainerStyle={s.page}>
-        <Ionicons name="cloud-outline" size={48} color={colors.deep} />
+        <Ionicons name="cloud-outline" size={48} color={colors.accent} />
         <Text style={s.title}>Cloud backup isn&apos;t set up</Text>
         <Text style={s.body}>Your log is saved on this phone. To back it up and sync it across phones:</Text>
         <Text style={s.step}>1. Create a free project at supabase.com.</Text>
@@ -93,7 +93,7 @@ export default function Account() {
   if (sync.state === 'signed_out' || !sync.email) {
     return (
       <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-        <Ionicons name="cloud-upload-outline" size={48} color={colors.deep} />
+        <Ionicons name="cloud-upload-outline" size={48} color={colors.accent} />
         <Text style={s.title}>Back up your log</Text>
         <Text style={s.body}>Sign in to back up your food log, goals and scanned products, and sync them across your phones.</Text>
         <Pressable
@@ -149,11 +149,11 @@ export default function Account() {
 
   return (
     <ScrollView contentContainerStyle={s.page}>
-      <Ionicons name={sync.state === 'error' ? 'cloud-offline' : 'cloud-done'} size={48} color={sync.state === 'error' ? colors.red : colors.deep} />
+      <Ionicons name={sync.state === 'error' ? 'cloud-offline' : 'cloud-done'} size={48} color={sync.state === 'error' ? colors.over : colors.accent} />
       <Text style={s.title}>Cloud backup is on</Text>
       <Text style={s.body}>Signed in as {sync.email}</Text>
-      <View style={[s.status, sync.state === 'error' && { backgroundColor: '#FDE3DF' }]}>
-        {sync.state === 'syncing' && <ActivityIndicator color={colors.deep} />}
+      <View style={[s.status, sync.state === 'error' && { backgroundColor: colors.overSoft }]}>
+        {sync.state === 'syncing' && <ActivityIndicator color={colors.accent} />}
         <Text style={s.statusText}>{label}</Text>
       </View>
       <Pressable style={[s.btn, sync.state === 'syncing' && { opacity: 0.5 }]} disabled={sync.state === 'syncing'} onPress={() => syncNow(db)}>
@@ -170,17 +170,17 @@ export default function Account() {
 
 const s = StyleSheet.create({
   page: { padding: 20, paddingBottom: 40, alignItems: 'stretch', gap: 10 },
-  title: { fontSize: 22, fontWeight: '900', color: colors.ink, marginTop: 4 },
+  title: { fontSize: 22, fontWeight: '800', color: colors.ink, marginTop: 4 },
   body: { color: colors.mute, fontSize: 15 },
   step: { color: colors.ink, fontSize: 15 },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 48, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
-  note: { color: colors.ink, backgroundColor: '#FFF4C7', borderRadius: 10, padding: 10 },
-  btn: { backgroundColor: colors.deep, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center' },
+  note: { color: colors.ink, backgroundColor: colors.note, borderRadius: 10, padding: 10 },
+  btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center' },
   google: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', gap: 10 },
   or: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 4 },
   orLine: { flex: 1, height: 1, backgroundColor: colors.line },
   orText: { color: colors.mute, fontSize: 13 },
-  btnSec: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
+  btnSec: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
   small: { color: colors.mute, fontSize: 13 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 12, padding: 14 },

@@ -69,6 +69,6 @@ const s = StyleSheet.create({
   input: { flex: 1, borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 48, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
   unit: { width: 40, color: colors.mute },
   hint: { color: colors.mute, fontSize: 13, marginTop: 6 },
-  save: { backgroundColor: colors.deep, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 18 },
+  save: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 18 },
   saveText: { color: colors.white, fontSize: 16, fontWeight: '700' },
 });

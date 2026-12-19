@@ -101,7 +101,7 @@ export default function Today() {
             </View>
             {streakDays > 0 && (
               <View style={s.streak} accessibilityLabel={`${streakDays} day logging streak`}>
-                <Ionicons name="flame" size={18} color={colors.yellow} />
+                <Ionicons name="flame" size={18} color={colors.carbs} />
                 <Text style={s.streakText}>{streakDays}</Text>
               </View>
             )}
@@ -110,7 +110,7 @@ export default function Today() {
           {/* Week strip */}
           <View style={s.week}>
             <Pressable onPress={() => setDate(addDays(date, -7))} hitSlop={8} accessibilityLabel="Previous week" style={s.weekArrow}>
-              <Ionicons name="chevron-back" size={18} color={colors.white} />
+              <Ionicons name="chevron-back" size={18} color={colors.mute} />
             </Pressable>
             {days.map((d) => {
               const sel = d === date;
@@ -123,11 +123,11 @@ export default function Today() {
                   style={[s.day, sel && s.daySel, future && { opacity: 0.4 }]}
                   accessibilityLabel={fromYmd(d).toDateString()}
                 >
-                  <Text style={[s.dayLetter, sel && { color: colors.red }]}>
+                  <Text style={[s.dayLetter, sel && { color: colors.white }]}>
                     {fromYmd(d).toLocaleDateString(undefined, { weekday: 'narrow' })}
                   </Text>
-                  <Text style={[s.dayNum, sel && { color: colors.red }]}>{fromYmd(d).getDate()}</Text>
-                  <View style={[s.dot, loggedSet.has(d) && { backgroundColor: sel ? colors.red : colors.yellow }]} />
+                  <Text style={[s.dayNum, sel && { color: colors.white }]}>{fromYmd(d).getDate()}</Text>
+                  <View style={[s.dot, loggedSet.has(d) && { backgroundColor: sel ? colors.white : colors.accent }]} />
                 </Pressable>
               );
             })}
@@ -138,17 +138,18 @@ export default function Today() {
               accessibilityLabel="Next week"
               style={[s.weekArrow, weekStart(date) === weekStart(today) && { opacity: 0.3 }]}
             >
-              <Ionicons name="chevron-forward" size={18} color={colors.white} />
+              <Ionicons name="chevron-forward" size={18} color={colors.mute} />
             </Pressable>
           </View>
 
+          <View style={s.summary}>
           {/* Calories */}
           <View style={s.ringRow}>
             <View style={s.side}>
               <Text style={s.sideNum}>{r0(t.kcal).toLocaleString()}</Text>
               <Text style={s.sideLabel}>eaten</Text>
             </View>
-            <Ring size={150} stroke={14} progress={goals.kcal ? t.kcal / goals.kcal : 0} color={colors.white} overColor={colors.yellow} track="rgba(0,0,0,0.18)">
+            <Ring size={150} stroke={14} progress={goals.kcal ? t.kcal / goals.kcal : 0} color={colors.accent} overColor={colors.over} track={colors.accentSoft}>
               <Text style={s.ringNum}>{r0(Math.abs(left)).toLocaleString()}</Text>
               <Text style={s.ringLabel}>{left >= 0 ? 'kcal left' : 'kcal over'}</Text>
             </Ring>
@@ -160,9 +161,10 @@ export default function Today() {
 
           {/* Macros */}
           <View style={s.macros}>
-            <Macro label="Protein" value={t.protein} goal={goals.protein} color={colors.yellow} />
-            <Macro label="Carbs" value={t.carbs} goal={goals.carbs} color={colors.white} />
-            <Macro label="Fat" value={t.fat} goal={goals.fat} color={colors.white} />
+            <Macro label="Protein" value={t.protein} goal={goals.protein} color={colors.protein} />
+            <Macro label="Carbs" value={t.carbs} goal={goals.carbs} color={colors.carbs} />
+            <Macro label="Fat" value={t.fat} goal={goals.fat} color={colors.fat} />
+          </View>
           </View>
         </View>
 
@@ -179,9 +181,9 @@ export default function Today() {
 
           {/* Quick add */}
           <View style={s.quick}>
-            <QuickBtn icon="camera" label="Snap meal" bg={colors.red} onPress={() => add('/photo')} />
-            <QuickBtn icon="barcode-outline" label="Scan" bg={colors.deep} onPress={() => add('/scan')} />
-            <QuickBtn icon="search" label="Search" bg={colors.yellow} fg={colors.ink} onPress={() => add('/add')} />
+            <QuickBtn icon="camera" label="Snap meal" bg={colors.accent} onPress={() => add('/photo')} />
+            <QuickBtn icon="barcode-outline" label="Scan" bg={colors.card} fg={colors.ink} iconColor={colors.accent} onPress={() => add('/scan')} />
+            <QuickBtn icon="search" label="Search" bg={colors.card} fg={colors.ink} iconColor={colors.accent} onPress={() => add('/add')} />
           </View>
 
           {/* Meals */}
@@ -193,7 +195,7 @@ export default function Today() {
               <View key={slot} style={s.meal}>
                 <View style={s.mealHead}>
                   <View style={s.mealIcon}>
-                    <Ionicons name={MEAL_ICON[slot]} size={20} color={colors.red} />
+                    <Ionicons name={MEAL_ICON[slot]} size={20} color={colors.accent} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.mealName}>{cap(slot)}</Text>
@@ -251,62 +253,79 @@ function Macro({ label, value, goal, color }: { label: string; value: number; go
   );
 }
 
-function QuickBtn({ icon, label, bg, fg = colors.white, onPress }: { icon: IconName; label: string; bg: string; fg?: string; onPress: () => void }) {
+function QuickBtn({
+  icon,
+  label,
+  bg,
+  fg = colors.white,
+  iconColor,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  bg: string;
+  fg?: string;
+  iconColor?: string;
+  onPress: () => void;
+}) {
+  const outlined = bg === colors.card;
   return (
-    <Pressable style={({ pressed }) => [s.qBtn, { backgroundColor: bg }, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]} onPress={onPress}>
-      <Ionicons name={icon} size={26} color={fg} />
+    <Pressable style={({ pressed }) => [s.qBtn, { backgroundColor: bg }, outlined && s.qOutlined, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]} onPress={onPress}>
+      <Ionicons name={icon} size={26} color={iconColor ?? fg} />
       <Text style={[s.qText, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  band: { backgroundColor: colors.red, paddingHorizontal: 16, paddingBottom: 18, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  band: { paddingHorizontal: 16, paddingBottom: 4 },
   top: { flexDirection: 'row', alignItems: 'center' },
-  hello: { color: colors.white, opacity: 0.85, fontSize: 14, fontWeight: '600' },
-  dateTitle: { color: colors.white, fontSize: 24, fontWeight: '900', marginTop: 2 },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.18)', paddingHorizontal: 12, height: 36, borderRadius: 18 },
-  streakText: { color: colors.white, fontWeight: '800', fontSize: 16 },
+  hello: { color: colors.mute, fontSize: 14, fontWeight: '600' },
+  dateTitle: { color: colors.ink, fontSize: 24, fontWeight: '800', marginTop: 2 },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, height: 36, borderRadius: 18 },
+  streakText: { color: colors.ink, fontWeight: '800', fontSize: 16 },
 
   week: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 2 },
   weekArrow: { width: 22, alignItems: 'center' },
   day: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 14 },
-  daySel: { backgroundColor: colors.white },
-  dayLetter: { color: colors.white, opacity: 0.85, fontSize: 12, fontWeight: '600' },
-  dayNum: { color: colors.white, fontSize: 16, fontWeight: '800', marginTop: 2 },
+  daySel: { backgroundColor: colors.accent },
+  dayLetter: { color: colors.mute, fontSize: 12, fontWeight: '600' },
+  dayNum: { color: colors.ink, fontSize: 16, fontWeight: '800', marginTop: 2 },
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 3, backgroundColor: 'transparent' },
 
-  ringRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
+  summary: { backgroundColor: colors.card, borderRadius: 20, padding: 14, marginTop: 14, borderWidth: 1, borderColor: colors.line },
+  ringRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   side: { flex: 1, alignItems: 'center' },
-  sideNum: { color: colors.white, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  sideLabel: { color: colors.white, opacity: 0.85, fontSize: 13 },
-  ringNum: { color: colors.white, fontSize: 32, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  ringLabel: { color: colors.white, opacity: 0.9, fontSize: 13, fontWeight: '600' },
+  sideNum: { color: colors.ink, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  sideLabel: { color: colors.mute, fontSize: 13 },
+  ringNum: { color: colors.ink, fontSize: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  ringLabel: { color: colors.mute, fontSize: 13, fontWeight: '600' },
 
   macros: { flexDirection: 'row', gap: 8, marginTop: 16 },
-  macro: { flex: 1, backgroundColor: 'rgba(0,0,0,0.14)', borderRadius: 14, padding: 10 },
-  macroLabel: { color: colors.white, opacity: 0.9, fontSize: 12, fontWeight: '700' },
-  macroVal: { color: colors.white, fontSize: 18, fontWeight: '800', marginTop: 2 },
-  macroGoal: { fontSize: 12, fontWeight: '600', opacity: 0.85 },
-  macroTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.2)', marginTop: 6, overflow: 'hidden' },
+  macro: { flex: 1, backgroundColor: colors.bg, borderRadius: 14, padding: 10 },
+  macroLabel: { color: colors.mute, fontSize: 12, fontWeight: '700' },
+  macroVal: { color: colors.ink, fontSize: 18, fontWeight: '800', marginTop: 2 },
+  macroGoal: { fontSize: 12, fontWeight: '600', color: colors.mute },
+  macroTrack: { height: 6, borderRadius: 3, backgroundColor: colors.line, marginTop: 6, overflow: 'hidden' },
   macroFill: { height: '100%', borderRadius: 3 },
-  macroLeft: { color: colors.white, opacity: 0.85, fontSize: 11, marginTop: 4 },
+  macroLeft: { color: colors.mute, fontSize: 11, marginTop: 4 },
 
   body: { padding: 16 },
-  pending: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.yellow, borderRadius: 14, padding: 14, marginBottom: 14 },
+  pending: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.note, borderRadius: 14, padding: 14, marginBottom: 14 },
   pendingText: { flex: 1, color: colors.ink, fontWeight: '600' },
 
   quick: { flexDirection: 'row', gap: 10, marginBottom: 20 },
   qBtn: { flex: 1, height: 84, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  qOutlined: { borderWidth: 1, borderColor: colors.line },
   qText: { fontWeight: '700', fontSize: 14 },
 
-  section: { fontSize: 18, fontWeight: '900', color: colors.ink, marginBottom: 10 },
+  section: { fontSize: 18, fontWeight: '800', color: colors.ink, marginBottom: 10 },
   meal: { backgroundColor: colors.card, borderRadius: 18, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: colors.line },
   mealHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  mealIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FDE7E3', alignItems: 'center', justifyContent: 'center' },
+  mealIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   mealName: { fontSize: 16, fontWeight: '800', color: colors.ink },
   mealMeta: { fontSize: 13, color: colors.mute, marginTop: 1 },
-  mealAdd: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.deep, alignItems: 'center', justifyContent: 'center' },
+  mealAdd: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: colors.line },
   itemName: { fontSize: 15, fontWeight: '600', color: colors.ink },
   itemMeta: { fontSize: 12, color: colors.mute, marginTop: 2 },

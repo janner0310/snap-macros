@@ -115,7 +115,7 @@ export default function Scan() {
   if (!permission.granted) {
     return (
       <View style={[s.permission, { paddingTop: insets.top + 40 }]}>
-        <Ionicons name="barcode-outline" size={64} color={colors.deep} />
+        <Ionicons name="barcode-outline" size={64} color={colors.accent} />
         <Text style={s.permTitle}>Scan food barcodes</Text>
         <Text style={s.permText}>Snap Macros needs the camera to read barcodes. Photos are not taken or saved.</Text>
         {permission.canAskAgain ? (
@@ -167,7 +167,7 @@ export default function Scan() {
           <ScrollView style={s.sheet} contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18 }} keyboardShouldPersistTaps="handled">
             {state.kind === 'loading' && (
               <View style={s.loading}>
-                <ActivityIndicator color={colors.red} />
+                <ActivityIndicator color={colors.accent} />
                 <Text style={s.meta}>Looking up {state.barcode}…</Text>
               </View>
             )}
@@ -261,12 +261,12 @@ export default function Scan() {
 const s = StyleSheet.create({
   black: { flex: 1, backgroundColor: '#000' },
   permission: { flex: 1, alignItems: 'center', paddingHorizontal: 28, backgroundColor: colors.bg },
-  permTitle: { fontSize: 24, fontWeight: '900', color: colors.ink, marginTop: 16 },
+  permTitle: { fontSize: 24, fontWeight: '800', color: colors.ink, marginTop: 16 },
   permText: { color: colors.mute, textAlign: 'center', marginTop: 8, marginBottom: 20, fontSize: 15 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16 },
   round: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   frameWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  frame: { width: '78%', aspectRatio: 1.8, borderWidth: 3, borderColor: colors.yellow, borderRadius: 18 },
+  frame: { width: '78%', aspectRatio: 1.8, borderWidth: 3, borderColor: colors.white, borderRadius: 18 },
   frameText: { color: colors.white, marginTop: 16, fontWeight: '600', fontSize: 16, textShadowColor: '#000', textShadowRadius: 6 },
   sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '75%' },
   sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
@@ -281,8 +281,8 @@ const s = StyleSheet.create({
   multText: { fontWeight: '700', color: colors.ink },
   totals: { marginTop: 12, color: colors.ink, fontSize: 14 },
   big: { fontSize: 20, fontWeight: '800' },
-  btn: { backgroundColor: colors.deep, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 14, alignSelf: 'stretch', paddingHorizontal: 24 },
+  btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 14, alignSelf: 'stretch', paddingHorizontal: 24 },
   btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
   link: { alignItems: 'center', paddingVertical: 12, marginTop: 4 },
-  linkText: { color: colors.deep, fontWeight: '600', fontSize: 15 },
+  linkText: { color: colors.accent, fontWeight: '600', fontSize: 15 },
 });

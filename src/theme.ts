@@ -1,12 +1,19 @@
+// Calm light palette: soft off-white background, white cards, one muted green
+// accent. Warm red is kept for going over a goal or errors only.
 export const colors = {
-  bg: '#FFFFFF',
-  card: '#FAF6F4',
-  ink: '#1B1614',
-  mute: '#6D625D',
-  line: '#EBE4E0',
-  red: '#E8442E',
-  deep: '#17352B',
-  yellow: '#FFD23F',
+  bg: '#F4F6F4',
+  card: '#FFFFFF',
+  ink: '#1D2521',
+  mute: '#6A746E',
+  line: '#E2E7E3',
+  accent: '#2F6B4F',
+  accentSoft: '#E6F0EA',
+  over: '#C4553F',
+  overSoft: '#FBEAE6',
+  note: '#FFF5D9',
+  protein: '#3F7CAC',
+  carbs: '#D29A3A',
+  fat: '#8E6BAA',
   white: '#FFFFFF',
 };
 

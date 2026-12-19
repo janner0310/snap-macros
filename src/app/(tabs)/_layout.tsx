@@ -23,12 +23,12 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.red,
+        tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.mute,
         tabBarStyle: { height: 64 + bottom, paddingTop: 6, paddingBottom: bottom, borderTopColor: colors.line, backgroundColor: colors.white },
         tabBarLabelStyle: { fontSize: 12, lineHeight: 16, fontWeight: '600', marginTop: 4 },
-        headerStyle: { backgroundColor: colors.red },
-        headerTintColor: colors.white,
+        headerStyle: { backgroundColor: colors.bg },
+        headerTintColor: colors.ink,
         headerTitleStyle: { fontWeight: '800' },
         headerShadowVisible: false,
       }}
@@ -43,5 +43,5 @@ export default function TabLayout() {
 
 const s = StyleSheet.create({
   pill: { width: 52, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  pillOn: { backgroundColor: '#FDE7E3' },
+  pillOn: { backgroundColor: colors.accentSoft },
 });

@@ -244,11 +244,11 @@ export default function PhotoScreen() {
               </View>
             )}
             <View style={s.bigRow}>
-              <Pressable style={[s.big, { backgroundColor: colors.red }]} onPress={() => pick(true)}>
+              <Pressable style={[s.big, { backgroundColor: colors.accent }]} onPress={() => pick(true)}>
                 <Ionicons name="camera" size={30} color={colors.white} />
                 <Text style={s.bigText}>Take photo</Text>
               </Pressable>
-              <Pressable style={[s.big, { backgroundColor: colors.deep }]} onPress={() => pick(false)}>
+              <Pressable style={[s.big, { backgroundColor: colors.accent }]} onPress={() => pick(false)}>
                 <Ionicons name="images" size={30} color={colors.white} />
                 <Text style={s.bigText}>From gallery</Text>
               </Pressable>
@@ -270,14 +270,14 @@ export default function PhotoScreen() {
 
         {state.kind === 'loading' && (
           <View style={s.loading}>
-            <ActivityIndicator color={colors.red} />
+            <ActivityIndicator color={colors.accent} />
             <Text style={s.hint}>Reading your {imageUri ? 'photo' : 'description'}…</Text>
           </View>
         )}
 
         {state.kind === 'queued' && (
           <View style={s.center}>
-            <Ionicons name="cloud-offline" size={40} color={colors.deep} />
+            <Ionicons name="cloud-offline" size={40} color={colors.accent} />
             <Text style={s.title}>Saved for later</Text>
             <Text style={[s.hint, { textAlign: 'center' }]}>
               Your photo is on this phone. When you&apos;re back online, tap the banner on Today to analyze it and log it to {cap(slot)}.
@@ -433,7 +433,7 @@ export default function PhotoScreen() {
 
 const s = StyleSheet.create({
   preview: { width: '100%', height: 240, borderRadius: 16, marginBottom: 14, backgroundColor: colors.card },
-  notice: { backgroundColor: '#FFF4C7', borderRadius: 12, padding: 12, marginBottom: 14 },
+  notice: { backgroundColor: colors.note, borderRadius: 12, padding: 12, marginBottom: 14 },
   noticeText: { color: colors.ink, fontSize: 14 },
   bigRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
   big: { flex: 1, height: 120, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 8 },
@@ -441,7 +441,7 @@ const s = StyleSheet.create({
   label: { fontWeight: '600', color: colors.ink, marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink, backgroundColor: colors.bg },
-  go: { backgroundColor: colors.deep, borderRadius: 10, height: 46, paddingHorizontal: 18, justifyContent: 'center' },
+  go: { backgroundColor: colors.accent, borderRadius: 10, height: 46, paddingHorizontal: 18, justifyContent: 'center' },
   hint: { color: colors.mute, fontSize: 13, marginTop: 8 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 20 },
   center: { alignItems: 'center', paddingVertical: 20, gap: 6 },
@@ -449,7 +449,7 @@ const s = StyleSheet.create({
   titleInput: { fontSize: 18, fontWeight: '700', marginBottom: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 },
   chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.deep, borderColor: colors.deep },
+  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { color: colors.ink, fontWeight: '500' },
   item: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 10, marginBottom: 8 },
   gramWrap: { width: 90, justifyContent: 'center' },
@@ -458,17 +458,17 @@ const s = StyleSheet.create({
   meta: { color: colors.mute, fontSize: 13, marginTop: 6 },
   guess: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, marginTop: 10 },
   guessName: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  pct: { backgroundColor: '#E6EFEA', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
-  pctText: { color: colors.deep, fontWeight: '800', fontSize: 13 },
-  ask: { backgroundColor: '#FFF4C7', borderRadius: 12, padding: 12, marginTop: 4 },
+  pct: { backgroundColor: colors.accentSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
+  pctText: { color: colors.accent, fontWeight: '800', fontSize: 13 },
+  ask: { backgroundColor: colors.note, borderRadius: 12, padding: 12, marginTop: 4 },
   askText: { color: colors.ink, fontSize: 15 },
   extra: { backgroundColor: colors.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: colors.line },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   cell: { flexBasis: '22%', flexGrow: 1 },
   total: { flexDirection: 'row', alignItems: 'baseline', gap: 12, borderTopWidth: 2, borderTopColor: colors.ink, marginTop: 16, paddingTop: 12, flexWrap: 'wrap' },
-  totalBig: { fontSize: 30, fontWeight: '900', color: colors.ink },
+  totalBig: { fontSize: 30, fontWeight: '800', color: colors.ink },
   totalMacros: { fontSize: 15, color: colors.ink, fontWeight: '600' },
-  btn: { backgroundColor: colors.deep, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12, alignSelf: 'stretch', paddingHorizontal: 20 },
+  btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12, alignSelf: 'stretch', paddingHorizontal: 20 },
   btnSec: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
 });

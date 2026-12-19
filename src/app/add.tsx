@@ -77,11 +77,11 @@ export default function AddFood() {
       </View>
 
       <View style={s.capture}>
-        <Pressable style={[s.capBtn, { backgroundColor: colors.red }]} onPress={() => router.push({ pathname: '/photo', params: { date, slot } })}>
+        <Pressable style={[s.capBtn, { backgroundColor: colors.accent }]} onPress={() => router.push({ pathname: '/photo', params: { date, slot } })}>
           <Ionicons name="camera" size={22} color={colors.white} />
           <Text style={s.capText}>Photo</Text>
         </Pressable>
-        <Pressable style={[s.capBtn, { backgroundColor: colors.deep }]} onPress={() => router.push({ pathname: '/scan', params: { date, slot } })}>
+        <Pressable style={[s.capBtn, { backgroundColor: colors.accent }]} onPress={() => router.push({ pathname: '/scan', params: { date, slot } })}>
           <Ionicons name="barcode" size={22} color={colors.white} />
           <Text style={s.capText}>Barcode</Text>
         </Pressable>
@@ -195,7 +195,7 @@ export default function AddFood() {
 const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.deep, borderColor: colors.deep },
+  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { color: colors.ink, fontWeight: '500' },
   capture: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   capBtn: { flex: 1, height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
@@ -205,7 +205,7 @@ const s = StyleSheet.create({
   input: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   cell: { flexBasis: '30%', flexGrow: 1 },
-  save: { backgroundColor: colors.deep, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  save: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   saveText: { color: colors.white, fontSize: 16, fontWeight: '700' },
   pickedName: { fontSize: 18, fontWeight: '700', color: colors.ink, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
