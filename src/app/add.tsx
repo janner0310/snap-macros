@@ -1,0 +1,219 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { searchFoods, type Food } from '@/data/foods';
+import { addEntry, newId, recentFoods, type Entry } from '@/db';
+import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
+import { cap, colors, SLOTS, type Slot } from '@/theme';
+
+const num = (v: string) => {
+  const n = parseFloat(v.replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+export default function AddFood() {
+  const db = useSQLiteContext();
+  const params = useLocalSearchParams<{ date?: string }>();
+  const date = params.date ?? ymd(new Date());
+  const [slot, setSlot] = useState<Slot>(defaultSlot());
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState<Food | null>(null);
+  const [grams, setGrams] = useState('');
+  const [recent, setRecent] = useState<Entry[]>([]);
+  const [manual, setManual] = useState(false);
+  const [m, setM] = useState({ name: '', grams: '', kcal: '', protein: '', carbs: '', fat: '' });
+
+  useEffect(() => {
+    recentFoods(db).then(setRecent);
+  }, [db]);
+
+  const results = useMemo(() => searchFoods(q), [q]);
+  const g = num(grams);
+  const calc = (per100: number) => (per100 * g) / 100;
+
+  const save = async (e: Omit<Entry, 'id' | 'date' | 'ts' | 'slot'>) => {
+    await addEntry(db, { ...e, id: newId(), date, ts: Date.now(), slot });
+    router.back();
+  };
+
+  const saveFood = () => {
+    if (!picked || !g) return;
+    save({
+      name: picked.name,
+      grams: g,
+      kcal: r1(calc(picked.kcal)),
+      protein: r1(calc(picked.protein)),
+      carbs: r1(calc(picked.carbs)),
+      fat: r1(calc(picked.fat)),
+      source: 'database',
+    });
+  };
+
+  const saveManual = () => {
+    if (!m.name.trim()) return Alert.alert('Add a name for this food');
+    save({
+      name: m.name.trim(),
+      grams: num(m.grams),
+      kcal: num(m.kcal),
+      protein: num(m.protein),
+      carbs: num(m.carbs),
+      fat: num(m.fat),
+      source: 'manual',
+    });
+  };
+
+  const comingSoon = (what: string) =>
+    Alert.alert(`${what} is coming next`, 'This needs a development build with the camera. For now, search the food list or add it by hand.');
+
+  const header = (
+    <View>
+      <View style={s.chips}>
+        {SLOTS.map((x) => (
+          <Pressable key={x} style={[s.chip, slot === x && s.chipOn]} onPress={() => setSlot(x)}>
+            <Text style={[s.chipText, slot === x && { color: colors.white }]}>{cap(x)}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={s.capture}>
+        <Pressable style={[s.capBtn, { backgroundColor: colors.red }]} onPress={() => comingSoon('Photo recognition')}>
+          <Ionicons name="camera" size={22} color={colors.white} />
+          <Text style={s.capText}>Photo</Text>
+        </Pressable>
+        <Pressable style={[s.capBtn, { backgroundColor: colors.deep }]} onPress={() => comingSoon('Barcode scanning')}>
+          <Ionicons name="barcode" size={22} color={colors.white} />
+          <Text style={s.capText}>Barcode</Text>
+        </Pressable>
+        <Pressable style={[s.capBtn, s.capSec]} onPress={() => { setManual(!manual); setPicked(null); }}>
+          <Ionicons name="create" size={22} color={colors.ink} />
+          <Text style={[s.capText, { color: colors.ink }]}>By hand</Text>
+        </Pressable>
+      </View>
+
+      {manual && (
+        <View style={s.panel}>
+          <TextInput style={s.input} placeholder="Food name" value={m.name} onChangeText={(v) => setM({ ...m, name: v })} />
+          <View style={s.grid}>
+            {(['grams', 'kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
+              <TextInput
+                key={k}
+                style={[s.input, s.cell]}
+                placeholder={k === 'grams' ? 'Grams' : k === 'kcal' ? 'kcal' : `${cap(k)} g`}
+                keyboardType="decimal-pad"
+                value={m[k]}
+                onChangeText={(v) => setM({ ...m, [k]: v })}
+              />
+            ))}
+          </View>
+          <Pressable style={s.save} onPress={saveManual}>
+            <Text style={s.saveText}>Save</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {picked && (
+        <View style={s.panel}>
+          <Text style={s.pickedName}>{picked.name}</Text>
+          <View style={s.row}>
+            <TextInput style={[s.input, { flex: 1 }]} keyboardType="decimal-pad" value={grams} onChangeText={setGrams} accessibilityLabel="Grams" />
+            <Text style={s.unit}>g</Text>
+            {[0.5, 1, 2].map((x) => (
+              <Pressable key={x} style={s.mult} onPress={() => setGrams(String(r0(picked.serving * x)))}>
+                <Text style={s.multText}>{x === 0.5 ? '½' : x}×</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={s.hint}>1× = {picked.servingLabel} ({picked.serving} g)</Text>
+          <Text style={s.totals}>
+            <Text style={s.totalsBig}>{r0(calc(picked.kcal))} kcal</Text>  ·  P {r1(calc(picked.protein))}  ·  C {r1(calc(picked.carbs))}  ·  F {r1(calc(picked.fat))} g
+          </Text>
+          <Pressable style={[s.save, !g && { opacity: 0.4 }]} disabled={!g} onPress={saveFood}>
+            <Text style={s.saveText}>Save to {slot}</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {recent.length > 0 && !q && (
+        <View style={{ marginBottom: 8 }}>
+          <Text style={s.section}>Log again</Text>
+          <View style={s.chips}>
+            {recent.map((e) => (
+              <Pressable
+                key={e.id}
+                style={s.chip}
+                onPress={() => save({ name: e.name, grams: e.grams, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, source: e.source })}
+              >
+                <Text style={s.chipText}>
+                  {e.name} · {r0(e.kcal)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+
+      <TextInput style={s.search} placeholder="Search foods (works offline)" value={q} onChangeText={setQ} clearButtonMode="while-editing" autoCorrect={false} />
+    </View>
+  );
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <FlatList
+        data={results}
+        keyExtractor={(f) => f.name}
+        ListHeaderComponent={header}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+        ListEmptyComponent={<Text style={s.hint}>No match. Try another word, or add it by hand.</Text>}
+        ListFooterComponent={<Text style={[s.hint, { marginTop: 12 }]}>Values are approximate averages per typical serving.</Text>}
+        renderItem={({ item }) => (
+          <Pressable
+            style={[s.food, picked?.name === item.name && { backgroundColor: colors.card }]}
+            onPress={() => { setPicked(item); setGrams(String(item.serving)); setManual(false); }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={s.foodName}>{item.name}</Text>
+              <Text style={s.foodMeta}>
+                {item.servingLabel} · P {r1((item.protein * item.serving) / 100)} · C {r1((item.carbs * item.serving) / 100)} · F {r1((item.fat * item.serving) / 100)}
+              </Text>
+            </View>
+            <Text style={s.foodKcal}>{r0((item.kcal * item.serving) / 100)}</Text>
+          </Pressable>
+        )}
+      />
+    </KeyboardAvoidingView>
+  );
+}
+
+const s = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
+  chipOn: { backgroundColor: colors.deep, borderColor: colors.deep },
+  chipText: { color: colors.ink, fontWeight: '500' },
+  capture: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  capBtn: { flex: 1, height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  capSec: { borderWidth: 1, borderColor: colors.line },
+  capText: { color: colors.white, fontWeight: '700', fontSize: 13 },
+  panel: { backgroundColor: colors.card, borderRadius: 16, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.line },
+  input: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  cell: { flexBasis: '30%', flexGrow: 1 },
+  save: { backgroundColor: colors.deep, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  saveText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+  pickedName: { fontSize: 18, fontWeight: '700', color: colors.ink, marginBottom: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  unit: { color: colors.mute, fontSize: 16 },
+  mult: { width: 46, height: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  multText: { fontWeight: '700', color: colors.ink },
+  hint: { color: colors.mute, fontSize: 13, marginTop: 6 },
+  totals: { marginTop: 10, color: colors.ink, fontSize: 14 },
+  totalsBig: { fontSize: 20, fontWeight: '800' },
+  section: { color: colors.mute, fontWeight: '600', marginBottom: 6 },
+  search: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, height: 48, paddingHorizontal: 14, fontSize: 16, marginBottom: 6, color: colors.ink },
+  food: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: colors.line, borderRadius: 8 },
+  foodName: { fontSize: 16, fontWeight: '600', color: colors.ink },
+  foodMeta: { fontSize: 13, color: colors.mute, marginTop: 2 },
+  foodKcal: { fontSize: 16, fontWeight: '700', color: colors.ink },
+});

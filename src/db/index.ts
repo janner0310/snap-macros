@@ -1,0 +1,98 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import type { Slot } from '@/theme';
+
+export type Entry = {
+  id: string;
+  date: string; // local YYYY-MM-DD
+  ts: number;
+  slot: Slot;
+  name: string;
+  grams: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  source: string; // 'database' | 'manual' | later 'barcode' | 'photo'
+};
+
+export type Goals = { kcal: number; protein: number; carbs: number; fat: number };
+export const DEFAULT_GOALS: Goals = { kcal: 2400, protein: 160, carbs: 260, fat: 75 };
+
+const DB_VERSION = 1;
+
+export async function migrate(db: SQLiteDatabase) {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  let v = row?.user_version ?? 0;
+  if (v >= DB_VERSION) return;
+  if (v === 0) {
+    await db.execAsync(`
+      PRAGMA journal_mode = WAL;
+      CREATE TABLE IF NOT EXISTS entries (
+        id TEXT PRIMARY KEY NOT NULL,
+        date TEXT NOT NULL,
+        ts INTEGER NOT NULL,
+        slot TEXT NOT NULL,
+        name TEXT NOT NULL,
+        grams REAL NOT NULL,
+        kcal REAL NOT NULL,
+        protein REAL NOT NULL,
+        carbs REAL NOT NULL,
+        fat REAL NOT NULL,
+        source TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS entries_date ON entries(date);
+      CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+    `);
+    v = 1;
+  }
+  await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
+}
+
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+export async function addEntry(db: SQLiteDatabase, e: Entry) {
+  await db.runAsync(
+    'INSERT INTO entries (id, date, ts, slot, name, grams, kcal, protein, carbs, fat, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [e.id, e.date, e.ts, e.slot, e.name, e.grams, e.kcal, e.protein, e.carbs, e.fat, e.source],
+  );
+}
+
+export async function deleteEntry(db: SQLiteDatabase, id: string) {
+  await db.runAsync('DELETE FROM entries WHERE id = ?', [id]);
+}
+
+export function entriesForDate(db: SQLiteDatabase, date: string) {
+  return db.getAllAsync<Entry>('SELECT * FROM entries WHERE date = ? ORDER BY ts', [date]);
+}
+
+export type DayTotal = { date: string; kcal: number; protein: number; carbs: number; fat: number; n: number };
+
+export function dailyTotals(db: SQLiteDatabase, limit = 30) {
+  return db.getAllAsync<DayTotal>(
+    `SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, COUNT(*) AS n
+     FROM entries GROUP BY date ORDER BY date DESC LIMIT ?`,
+    [limit],
+  );
+}
+
+export async function recentFoods(db: SQLiteDatabase, limit = 8) {
+  return db.getAllAsync<Entry>(
+    `SELECT * FROM entries WHERE ts IN (SELECT MAX(ts) FROM entries GROUP BY lower(name))
+     ORDER BY ts DESC LIMIT ?`,
+    [limit],
+  );
+}
+
+export async function getGoals(db: SQLiteDatabase): Promise<Goals> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'goals'");
+  if (!row) return DEFAULT_GOALS;
+  try {
+    return { ...DEFAULT_GOALS, ...JSON.parse(row.value) };
+  } catch {
+    return DEFAULT_GOALS;
+  }
+}
+
+export async function saveGoals(db: SQLiteDatabase, g: Goals) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value) VALUES ('goals', ?)", [JSON.stringify(g)]);
+}
