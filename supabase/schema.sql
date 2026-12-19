@@ -72,6 +72,19 @@ create table if not exists public.products (
 );
 create index if not exists products_sync on public.products (user_id, server_updated_at);
 
+-- Added later: fiber and sugar (g) and sodium (mg). NULL means unknown.
+-- Safe to run again on an existing project.
+alter table public.entries add column if not exists fiber real;
+alter table public.entries add column if not exists sugar real;
+alter table public.entries add column if not exists sodium real;
+alter table public.products add column if not exists fiber real;
+alter table public.products add column if not exists sugar real;
+alter table public.products add column if not exists sodium real;
+
+-- Let signed-in users reach the tables through the Data API (row level security
+-- below still limits each person to their own rows).
+grant select, insert, update, delete on public.entries, public.settings, public.products to authenticated;
+
 -- Triggers
 drop trigger if exists entries_touch on public.entries;
 create trigger entries_touch before insert or update on public.entries

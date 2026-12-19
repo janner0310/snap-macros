@@ -83,6 +83,9 @@ export default function Scan() {
       protein: r1(p.protein * f),
       carbs: r1(p.carbs * f),
       fat: r1(p.fat * f),
+      fiber: p.fiber == null ? null : r1(p.fiber * f),
+      sugar: p.sugar == null ? null : r1(p.sugar * f),
+      sodium: p.sodium == null ? null : Math.round(p.sodium * f),
       source: 'barcode',
     });
     router.dismissAll();

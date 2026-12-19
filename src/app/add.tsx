@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { extrasText, Macros } from '@/components/Macros';
 import { searchFoods, type Food } from '@/data/foods';
 import { addEntry, newId, recentFoods, type Entry } from '@/db';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
@@ -23,7 +24,7 @@ export default function AddFood() {
   const [grams, setGrams] = useState('');
   const [recent, setRecent] = useState<Entry[]>([]);
   const [manual, setManual] = useState(false);
-  const [m, setM] = useState({ name: '', grams: '', kcal: '', protein: '', carbs: '', fat: '' });
+  const [m, setM] = useState({ name: '', grams: '', kcal: '', protein: '', carbs: '', fat: '', fiber: '', sugar: '', sodium: '' });
   const list = useRef<FlatList<Food>>(null);
 
   useEffect(() => {
@@ -48,6 +49,9 @@ export default function AddFood() {
       protein: r1(calc(picked.protein)),
       carbs: r1(calc(picked.carbs)),
       fat: r1(calc(picked.fat)),
+      fiber: picked.fiber == null ? null : r1(calc(picked.fiber)),
+      sugar: picked.sugar == null ? null : r1(calc(picked.sugar)),
+      sodium: picked.sodium == null ? null : r0(calc(picked.sodium)),
       source: 'database',
     });
   };
@@ -61,6 +65,10 @@ export default function AddFood() {
       protein: num(m.protein),
       carbs: num(m.carbs),
       fat: num(m.fat),
+      // Optional: left blank means unknown, not zero.
+      fiber: m.fiber.trim() ? num(m.fiber) : null,
+      sugar: m.sugar.trim() ? num(m.sugar) : null,
+      sodium: m.sodium.trim() ? num(m.sodium) : null,
       source: 'manual',
     });
   };
@@ -95,17 +103,18 @@ export default function AddFood() {
         <View style={s.panel}>
           <TextInput style={s.input} placeholder="Food name" value={m.name} onChangeText={(v) => setM({ ...m, name: v })} />
           <View style={s.grid}>
-            {(['grams', 'kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
+            {(['grams', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'] as const).map((k) => (
               <TextInput
                 key={k}
                 style={[s.input, s.cell]}
-                placeholder={k === 'grams' ? 'Grams' : k === 'kcal' ? 'kcal' : `${cap(k)} g`}
+                placeholder={k === 'grams' ? 'Grams' : k === 'kcal' ? 'kcal' : k === 'sodium' ? 'Sodium mg' : `${cap(k)} g`}
                 keyboardType="decimal-pad"
                 value={m[k]}
                 onChangeText={(v) => setM({ ...m, [k]: v })}
               />
             ))}
           </View>
+          <Text style={s.hint}>Fiber, sugar and sodium are optional.</Text>
           <Pressable style={s.save} onPress={saveManual}>
             <Text style={s.saveText}>Save</Text>
           </Pressable>
@@ -125,9 +134,19 @@ export default function AddFood() {
             ))}
           </View>
           <Text style={s.hint}>1× = {picked.servingLabel} ({picked.serving} g)</Text>
-          <Text style={s.totals}>
-            <Text style={s.totalsBig}>{r0(calc(picked.kcal))} kcal</Text>  ·  P {r1(calc(picked.protein))}  ·  C {r1(calc(picked.carbs))}  ·  F {r1(calc(picked.fat))} g
-          </Text>
+          <View style={s.totalsRow}>
+            <Text style={s.totalsBig}>{r0(calc(picked.kcal))} kcal</Text>
+            <Macros style={s.totals} digits={1} protein={calc(picked.protein)} carbs={calc(picked.carbs)} fat={calc(picked.fat)} />
+          </View>
+          {!!extrasText(picked) && (
+            <Text style={s.extras}>
+              {extrasText({
+                fiber: picked.fiber == null ? null : calc(picked.fiber),
+                sugar: picked.sugar == null ? null : calc(picked.sugar),
+                sodium: picked.sodium == null ? null : calc(picked.sodium),
+              })}
+            </Text>
+          )}
           <Pressable style={[s.save, !g && { opacity: 0.4 }]} disabled={!g} onPress={saveFood}>
             <Text style={s.saveText}>Save to {slot}</Text>
           </Pressable>
@@ -142,7 +161,20 @@ export default function AddFood() {
               <Pressable
                 key={e.id}
                 style={s.chip}
-                onPress={() => save({ name: e.name, grams: e.grams, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, source: e.source })}
+                onPress={() =>
+                  save({
+                    name: e.name,
+                    grams: e.grams,
+                    kcal: e.kcal,
+                    protein: e.protein,
+                    carbs: e.carbs,
+                    fat: e.fat,
+                    fiber: e.fiber,
+                    sugar: e.sugar,
+                    sodium: e.sodium,
+                    source: e.source,
+                  })
+                }
               >
                 <Text style={s.chipText}>
                   {e.name} · {r0(e.kcal)}
@@ -180,9 +212,14 @@ export default function AddFood() {
           >
             <View style={{ flex: 1 }}>
               <Text style={s.foodName}>{item.name}</Text>
-              <Text style={s.foodMeta}>
-                {item.servingLabel} · P {r1((item.protein * item.serving) / 100)} · C {r1((item.carbs * item.serving) / 100)} · F {r1((item.fat * item.serving) / 100)}
-              </Text>
+              <Macros
+                style={s.foodMeta}
+                digits={1}
+                prefix={item.servingLabel}
+                protein={(item.protein * item.serving) / 100}
+                carbs={(item.carbs * item.serving) / 100}
+                fat={(item.fat * item.serving) / 100}
+              />
             </View>
             <Text style={s.foodKcal}>{r0((item.kcal * item.serving) / 100)}</Text>
           </Pressable>
@@ -196,7 +233,7 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { color: colors.ink, fontWeight: '500' },
+  chipText: { color: colors.ink, fontWeight: '600' },
   capture: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   capBtn: { flex: 1, height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
   capSec: { borderWidth: 1, borderColor: colors.line },
@@ -213,11 +250,13 @@ const s = StyleSheet.create({
   mult: { width: 46, height: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   multText: { fontWeight: '700', color: colors.ink },
   hint: { color: colors.mute, fontSize: 13, marginTop: 6 },
-  totals: { marginTop: 10, color: colors.ink, fontSize: 14 },
-  totalsBig: { fontSize: 20, fontWeight: '800' },
+  totalsRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, marginTop: 12 },
+  totals: { color: colors.ink, fontSize: 14 },
+  totalsBig: { fontSize: 22, fontWeight: '800', color: colors.ink },
+  extras: { color: colors.mute, fontSize: 13, marginTop: 4 },
   section: { color: colors.mute, fontWeight: '600', marginBottom: 6 },
-  search: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, height: 48, paddingHorizontal: 14, fontSize: 16, marginBottom: 6, color: colors.ink },
-  food: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: colors.line, borderRadius: 8 },
+  search: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: 14, height: 50, paddingHorizontal: 16, fontSize: 16, marginBottom: 6, color: colors.ink },
+  food: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.line, borderRadius: 12 },
   foodName: { fontSize: 16, fontWeight: '600', color: colors.ink },
   foodMeta: { fontSize: 13, color: colors.mute, marginTop: 2 },
   foodKcal: { fontSize: 16, fontWeight: '700', color: colors.ink },

@@ -26,6 +26,8 @@ export function parseOffProduct(barcode: string, p: any): Product | null {
   const carbs = n(nu['carbohydrates_100g']);
   const fat = n(nu['fat_100g']);
   if (!kcal && !protein && !carbs && !fat) return null; // no usable nutrition data
+  const opt = (v: unknown) => (v == null || v === '' ? null : n(v));
+  const sodiumG = opt(nu['sodium_100g']) ?? (nu['salt_100g'] != null ? n(nu['salt_100g']) / 2.5 : null);
   const serving = n(p?.serving_quantity) || null;
   return {
     barcode,
@@ -39,6 +41,9 @@ export function parseOffProduct(barcode: string, p: any): Product | null {
     servingLabel: String(p?.serving_size || '').slice(0, 40),
     source: 'openfoodfacts',
     fetchedAt: Date.now(),
+    fiber: opt(nu['fiber_100g']),
+    sugar: opt(nu['sugars_100g']),
+    sodium: sodiumG == null ? null : Math.round(sodiumG * 1000),
   };
 }
 

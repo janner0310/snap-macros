@@ -127,6 +127,11 @@ export default function Account() {
         />
         <TextInput style={s.input} placeholder="Password" secureTextEntry autoComplete="password" value={password} onChangeText={setPassword} />
         {note && <Text style={s.note}>{note}</Text>}
+      {sync.needsSchemaUpdate && (
+        <Text style={s.note}>
+          Your cloud database needs an update to back up fiber, sugar and sodium. Run supabase/schema.sql again in the Supabase SQL Editor. Everything else is backing up normally.
+        </Text>
+      )}
         <Pressable style={[s.btn, busy && { opacity: 0.5 }]} disabled={busy || googleBusy} onPress={() => auth('in')}>
           {busy ? <ActivityIndicator color={colors.white} /> : <Text style={s.btnText}>Sign in</Text>}
         </Pressable>

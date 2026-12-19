@@ -3,6 +3,7 @@
 // portion in grams, used as the default amount when logging. Filipino dishes and
 // fast food are in foodsPh.ts.
 import { FOODS_PH } from './foodsPh';
+import { EXTRA } from './nutrients';
 
 export type Food = {
   name: string;
@@ -14,6 +15,10 @@ export type Food = {
   fat: number;
   /** Extra search words, e.g. Tagalog names or brand names. */
   aliases?: string;
+  /** Per 100 g; filled from nutrients.ts. */
+  fiber?: number;
+  sugar?: number;
+  sodium?: number; // mg
 };
 
 const BASIC: Food[] = [
@@ -100,7 +105,12 @@ const BASIC_ALIASES: Record<string, string> = {
   'Avocado': 'abokado',
 };
 
-export const FOODS: Food[] = [...BASIC.map((f) => ({ ...f, aliases: f.aliases ?? BASIC_ALIASES[f.name] })), ...FOODS_PH];
+const withExtras = (f: Food): Food => {
+  const x = EXTRA[f.name];
+  return x ? { ...f, fiber: x[0], sugar: x[1], sodium: x[2] } : f;
+};
+
+export const FOODS: Food[] = [...BASIC.map((f) => ({ ...f, aliases: f.aliases ?? BASIC_ALIASES[f.name] })), ...FOODS_PH].map(withExtras);
 
 const norm = (t: string) =>
   t

@@ -14,6 +14,10 @@ export type Entry = {
   carbs: number;
   fat: number;
   source: string; // 'database' | 'manual' | 'barcode' | 'photo'
+  // Extra nutrients for the logged amount; null when unknown (older entries, some photo guesses).
+  fiber?: number | null; // g
+  sugar?: number | null; // g
+  sodium?: number | null; // mg
 };
 
 export type Goals = { kcal: number; protein: number; carbs: number; fat: number };
@@ -32,12 +36,15 @@ export type Product = {
   servingLabel: string;
   source: 'openfoodfacts' | 'manual';
   fetchedAt: number;
+  fiber?: number | null; // g per 100 g
+  sugar?: number | null; // g per 100 g
+  sodium?: number | null; // mg per 100 g
 };
 
 /** A meal photo taken offline, waiting to be analyzed when the phone is back online. */
 export type PendingPhoto = { id: string; fileUri: string; date: string; slot: string; ts: number };
 
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 // --- Change notifications (cloud sync listens to these to back up soon after an edit) ---
 type Listener = () => void;
@@ -122,6 +129,18 @@ export async function migrate(db: SQLiteDatabase) {
     `);
     v = 4;
   }
+  if (v === 4) {
+    // Fiber, sugar (g) and sodium (mg); NULL means unknown.
+    await db.execAsync(`
+      ALTER TABLE entries ADD COLUMN fiber REAL;
+      ALTER TABLE entries ADD COLUMN sugar REAL;
+      ALTER TABLE entries ADD COLUMN sodium REAL;
+      ALTER TABLE products ADD COLUMN fiber REAL;
+      ALTER TABLE products ADD COLUMN sugar REAL;
+      ALTER TABLE products ADD COLUMN sodium REAL;
+    `);
+    v = 5;
+  }
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }
 
@@ -153,9 +172,25 @@ export function getCachedProduct(db: SQLiteDatabase, barcode: string) {
 
 export async function saveProduct(db: SQLiteDatabase, p: Product) {
   await db.runAsync(
-    `INSERT OR REPLACE INTO products (barcode, name, brand, kcal, protein, carbs, fat, serving, servingLabel, source, fetchedAt, updated_at, dirty)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-    [p.barcode, p.name, p.brand, p.kcal, p.protein, p.carbs, p.fat, p.serving, p.servingLabel, p.source, p.fetchedAt, Date.now()],
+    `INSERT OR REPLACE INTO products (barcode, name, brand, kcal, protein, carbs, fat, serving, servingLabel, source, fetchedAt, fiber, sugar, sodium, updated_at, dirty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    [
+      p.barcode,
+      p.name,
+      p.brand,
+      p.kcal,
+      p.protein,
+      p.carbs,
+      p.fat,
+      p.serving,
+      p.servingLabel,
+      p.source,
+      p.fetchedAt,
+      p.fiber ?? null,
+      p.sugar ?? null,
+      p.sodium ?? null,
+      Date.now(),
+    ],
   );
   changed();
 }
@@ -164,9 +199,9 @@ export const newId = () => Date.now().toString(36) + Math.random().toString(36).
 
 export async function addEntry(db: SQLiteDatabase, e: Entry) {
   await db.runAsync(
-    `INSERT INTO entries (id, date, ts, slot, name, grams, kcal, protein, carbs, fat, source, updated_at, deleted, dirty)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1)`,
-    [e.id, e.date, e.ts, e.slot, e.name, e.grams, e.kcal, e.protein, e.carbs, e.fat, e.source, Date.now()],
+    `INSERT INTO entries (id, date, ts, slot, name, grams, kcal, protein, carbs, fat, source, fiber, sugar, sodium, updated_at, deleted, dirty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1)`,
+    [e.id, e.date, e.ts, e.slot, e.name, e.grams, e.kcal, e.protein, e.carbs, e.fat, e.source, e.fiber ?? null, e.sugar ?? null, e.sodium ?? null, Date.now()],
   );
   changed();
 }

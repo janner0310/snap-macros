@@ -17,6 +17,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { extrasText, Macros } from '@/components/Macros';
 import { addEntry, addPendingPhoto, getPendingPhoto, newId, removePendingPhoto } from '@/db';
 import { aiConfigured, aiErrorMessage, analyzeFood, type AiResult } from '@/lib/ai';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
@@ -25,7 +26,20 @@ import { guessToItem, type Guess } from '@/lib/guess';
 import { deletePhoto, readPhotoBase64, storePendingPhoto, toJpegBase64 } from '@/lib/photos';
 import { cap, colors, SLOTS, type Slot } from '@/theme';
 
-type Item = { name: string; portion: string; g0: number; g: string; kcal: number; protein: number; carbs: number; fat: number; conf: string };
+type Item = {
+  name: string;
+  portion: string;
+  g0: number;
+  g: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber?: number | null;
+  sugar?: number | null;
+  sodium?: number | null;
+  conf: string;
+};
 
 type State =
   | { kind: 'choose' }
@@ -40,19 +54,41 @@ const num = (v: string) => {
   return Number.isFinite(x) && x > 0 ? x : 0;
 };
 const scale = (it: Item) => (it.g0 ? num(it.g) / it.g0 : 1);
+const addOpt = (a: number | null, v: number | null | undefined, f: number) => (v == null ? a : (a ?? 0) + v * f);
 const totals = (items: Item[]) =>
-  items.reduce(
-    (a, it) => ({ kcal: a.kcal + it.kcal * scale(it), protein: a.protein + it.protein * scale(it), carbs: a.carbs + it.carbs * scale(it), fat: a.fat + it.fat * scale(it) }),
-    { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+  items.reduce<{ kcal: number; protein: number; carbs: number; fat: number; fiber: number | null; sugar: number | null; sodium: number | null }>(
+    (a, it) => ({
+      kcal: a.kcal + it.kcal * scale(it),
+      protein: a.protein + it.protein * scale(it),
+      carbs: a.carbs + it.carbs * scale(it),
+      fat: a.fat + it.fat * scale(it),
+      fiber: addOpt(a.fiber, it.fiber, scale(it)),
+      sugar: addOpt(a.sugar, it.sugar, scale(it)),
+      sodium: addOpt(a.sodium, it.sodium, scale(it)),
+    }),
+    { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: null, sugar: null, sodium: null },
   );
 const toItems = (r: AiResult): Item[] =>
-  r.items.map((i) => ({ name: i.name, portion: i.portion, g0: i.grams, g: String(r0(i.grams)), kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, conf: i.confidence }));
+  r.items.map((i) => ({
+    name: i.name,
+    portion: i.portion,
+    g0: i.grams,
+    g: String(r0(i.grams)),
+    kcal: i.kcal,
+    protein: i.protein,
+    carbs: i.carbs,
+    fat: i.fat,
+    fiber: i.fiber,
+    sugar: i.sugar,
+    sodium: i.sodium,
+    conf: i.confidence,
+  }));
 
 const EXTRAS: Omit<Item, 'g'>[] = [
-  { name: '1 tbsp oil', portion: '', g0: 14, kcal: 124, protein: 0, carbs: 0, fat: 14, conf: '' },
-  { name: '1 tbsp butter', portion: '', g0: 14, kcal: 102, protein: 0.1, carbs: 0, fat: 11.5, conf: '' },
-  { name: '1 tsp sugar', portion: '', g0: 4, kcal: 16, protein: 0, carbs: 4, fat: 0, conf: '' },
-  { name: '1 tbsp mayo', portion: '', g0: 14, kcal: 94, protein: 0.1, carbs: 0.1, fat: 10.3, conf: '' },
+  { name: '1 tbsp oil', portion: '', g0: 14, kcal: 124, protein: 0, carbs: 0, fat: 14, fiber: 0, sugar: 0, sodium: 0, conf: '' },
+  { name: '1 tbsp butter', portion: '', g0: 14, kcal: 102, protein: 0.1, carbs: 0, fat: 11.5, fiber: 0, sugar: 0, sodium: 90, conf: '' },
+  { name: '1 tsp sugar', portion: '', g0: 4, kcal: 16, protein: 0, carbs: 4, fat: 0, fiber: 0, sugar: 4, sodium: 0, conf: '' },
+  { name: '1 tbsp mayo', portion: '', g0: 14, kcal: 94, protein: 0.1, carbs: 0.1, fat: 10.3, fiber: 0, sugar: 0.1, sodium: 88, conf: '' },
 ];
 
 export default function PhotoScreen() {
@@ -212,6 +248,9 @@ export default function PhotoScreen() {
           protein: r1(it.protein * f),
           carbs: r1(it.carbs * f),
           fat: r1(it.fat * f),
+          fiber: it.fiber == null ? null : r1(it.fiber * f),
+          sugar: it.sugar == null ? null : r1(it.sugar * f),
+          sodium: it.sodium == null ? null : Math.round(it.sodium * f),
           source: 'photo',
         });
       }
@@ -416,9 +455,8 @@ export default function PhotoScreen() {
 
             <View style={s.total}>
               <Text style={s.totalBig}>{r0(t.kcal)} kcal</Text>
-              <Text style={s.totalMacros}>
-                P {r0(t.protein)} · C {r0(t.carbs)} · F {r0(t.fat)} g
-              </Text>
+              <Macros style={s.totalMacros} protein={t.protein} carbs={t.carbs} fat={t.fat} />
+              {!!extrasText(t) && <Text style={s.totalExtras}>{extrasText(t)}</Text>}
             </View>
             <Pressable style={[s.btn, (!state.items.length || saving) && { opacity: 0.4 }]} disabled={!state.items.length || saving} onPress={save}>
               <Text style={s.btnText}>{saving ? 'Saving…' : `Save to ${slot}`}</Text>
@@ -468,6 +506,7 @@ const s = StyleSheet.create({
   total: { flexDirection: 'row', alignItems: 'baseline', gap: 12, borderTopWidth: 2, borderTopColor: colors.ink, marginTop: 16, paddingTop: 12, flexWrap: 'wrap' },
   totalBig: { fontSize: 30, fontWeight: '800', color: colors.ink },
   totalMacros: { fontSize: 15, color: colors.ink, fontWeight: '600' },
+  totalExtras: { fontSize: 13, color: colors.mute, marginTop: 4 },
   btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12, alignSelf: 'stretch', paddingHorizontal: 20 },
   btnSec: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },

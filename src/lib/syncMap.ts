@@ -15,6 +15,9 @@ export type LocalEntry = {
   source: string;
   updated_at: number;
   deleted: number;
+  fiber: number | null;
+  sugar: number | null;
+  sodium: number | null;
 };
 
 export type LocalSetting = { key: string; value: string; updated_at: number };
@@ -32,6 +35,9 @@ export type LocalProduct = {
   source: string;
   fetchedAt: number;
   updated_at: number;
+  fiber: number | null;
+  sugar: number | null;
+  sodium: number | null;
 };
 
 const n = (v: unknown, d = 0) => {
@@ -39,6 +45,8 @@ const n = (v: unknown, d = 0) => {
   return Number.isFinite(x) ? x : d;
 };
 const s = (v: unknown, d = '') => (typeof v === 'string' ? v : d);
+/** A number, or null when missing (an unknown nutrient stays unknown). */
+const nn = (v: unknown) => (v == null || v === '' ? null : n(v));
 
 export const entryToRemote = (e: LocalEntry, userId: string) => ({
   user_id: userId,
@@ -55,6 +63,9 @@ export const entryToRemote = (e: LocalEntry, userId: string) => ({
   source: e.source,
   updated_at: e.updated_at,
   deleted: e.deleted === 1,
+  fiber: e.fiber ?? null,
+  sugar: e.sugar ?? null,
+  sodium: e.sodium ?? null,
 });
 
 export const entryFromRemote = (r: any): LocalEntry | null => {
@@ -73,6 +84,9 @@ export const entryFromRemote = (r: any): LocalEntry | null => {
     source: s(r.source, 'manual'),
     updated_at: n(r.updated_at),
     deleted: r.deleted ? 1 : 0,
+    fiber: nn(r.fiber),
+    sugar: nn(r.sugar),
+    sodium: nn(r.sodium),
   };
 };
 
@@ -95,6 +109,9 @@ export const productToRemote = (p: LocalProduct, userId: string) => ({
   source: p.source,
   fetched_at: p.fetchedAt,
   updated_at: p.updated_at,
+  fiber: p.fiber ?? null,
+  sugar: p.sugar ?? null,
+  sodium: p.sodium ?? null,
 });
 
 export const productFromRemote = (r: any): LocalProduct | null => {
@@ -112,6 +129,9 @@ export const productFromRemote = (r: any): LocalProduct | null => {
     source: s(r.source, 'manual'),
     fetchedAt: n(r.fetched_at),
     updated_at: n(r.updated_at),
+    fiber: nn(r.fiber),
+    sugar: nn(r.sugar),
+    sodium: nn(r.sodium),
   };
 };
 
@@ -125,6 +145,20 @@ export const pullFrom = (cursorIso: string | null, overlapMs = 120000) => {
   const t = Date.parse(cursorIso);
   return Number.isFinite(t) ? new Date(Math.max(0, t - overlapMs)).toISOString() : '1970-01-01T00:00:00.000Z';
 };
+
+const EXTRA_KEYS = ['fiber', 'sugar', 'sodium'] as const;
+
+/** True when the cloud tables don't have the fiber/sugar/sodium columns yet (schema.sql not re-run). */
+export const isMissingExtrasError = (message: string | undefined) =>
+  !!message && /fiber|sugar|sodium/i.test(message) && /column|schema/i.test(message);
+
+/** The same rows without the extra nutrient fields, for cloud tables that predate them. */
+export const withoutExtras = (rows: object[]) =>
+  rows.map((r) => {
+    const copy: Record<string, unknown> = { ...r };
+    for (const k of EXTRA_KEYS) delete copy[k];
+    return copy;
+  });
 
 export const isNetworkError = (message: string | undefined) =>
   !!message && /network|fetch|timed? ?out|offline|connection/i.test(message);

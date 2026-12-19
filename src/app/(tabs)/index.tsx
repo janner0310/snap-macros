@@ -4,6 +4,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState, type ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Bar } from '@/components/Bar';
+import { Macros } from '@/components/Macros';
 import { Ring } from '@/components/Ring';
 import {
   DEFAULT_GOALS,
@@ -16,11 +18,12 @@ import {
   type Goals,
   type PendingPhoto,
 } from '@/db';
+import { coachLine, fiberGoal, SODIUM_LIMIT } from '@/lib/coach';
 import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, r0, ymd } from '@/lib/dates';
 import { greeting, streak, weekStart } from '@/lib/stats';
 import { useSyncStatus } from '@/lib/sync';
-import { cap, colors, type Slot } from '@/theme';
+import { cap, colors, SLOT_COLOR, type Slot } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 const MEAL_ICON: Record<Slot, IconName> = {
@@ -68,14 +71,26 @@ export default function Today() {
   );
 
   const t = entries.reduce(
-    (a, e) => ({ kcal: a.kcal + e.kcal, protein: a.protein + e.protein, carbs: a.carbs + e.carbs, fat: a.fat + e.fat }),
-    { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+    (a, e) => ({
+      kcal: a.kcal + e.kcal,
+      protein: a.protein + e.protein,
+      carbs: a.carbs + e.carbs,
+      fat: a.fat + e.fat,
+      fiber: a.fiber + (e.fiber ?? 0),
+      sugar: a.sugar + (e.sugar ?? 0),
+      sodium: a.sodium + (e.sodium ?? 0),
+    }),
+    { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0 },
   );
+  // Entries logged before fiber/sugar/sodium were tracked (or photo guesses without them) aren't counted.
+  const unknownExtras = entries.filter((e) => e.fiber == null && e.sodium == null).length;
   const left = goals.kcal - t.kcal;
   const isToday = date === today;
   const loggedSet = new Set(logged);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart(date), i));
   const streakDays = streak(logged, today);
+  const coach = coachLine(t, goals, entries.length, isToday, new Date().getHours());
+  const fGoal = fiberGoal(goals.kcal);
   const dateTitle = fromYmd(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
   const remove = (e: Entry) =>
@@ -105,6 +120,10 @@ export default function Today() {
                 <Text style={s.streakText}>{streakDays}</Text>
               </View>
             )}
+          </View>
+
+          <View style={s.coach}>
+            <Text style={s.coachText}>{coach}</Text>
           </View>
 
           {/* Week strip */}
@@ -161,10 +180,27 @@ export default function Today() {
 
           {/* Macros */}
           <View style={s.macros}>
-            <Macro label="Protein" value={t.protein} goal={goals.protein} color={colors.protein} />
-            <Macro label="Carbs" value={t.carbs} goal={goals.carbs} color={colors.carbs} />
-            <Macro label="Fat" value={t.fat} goal={goals.fat} color={colors.fat} />
+            <Macro label="Protein" value={t.protein} goal={goals.protein} color={colors.protein} soft={colors.proteinSoft} />
+            <Macro label="Carbs" value={t.carbs} goal={goals.carbs} color={colors.carbs} soft={colors.carbsSoft} />
+            <Macro label="Fat" value={t.fat} goal={goals.fat} color={colors.fat} soft={colors.fatSoft} />
           </View>
+
+          {/* Fiber, sugar, sodium */}
+          <View style={s.extras}>
+            <Extra label="Fiber" value={`${r0(t.fiber)} / ${fGoal} g`} pct={(t.fiber / fGoal) * 100} color={colors.fiber} />
+            <Extra label="Sugar" value={`${r0(t.sugar)} g`} />
+            <Extra
+              label="Sodium"
+              value={`${r0(t.sodium).toLocaleString()} mg`}
+              pct={(t.sodium / SODIUM_LIMIT) * 100}
+              color={t.sodium > SODIUM_LIMIT ? colors.over : colors.sodium}
+            />
+          </View>
+          {unknownExtras > 0 && (
+            <Text style={s.extrasNote}>
+              {unknownExtras === 1 ? '1 item has' : `${unknownExtras} items have`} no fiber, sugar or sodium data.
+            </Text>
+          )}
           </View>
         </View>
 
@@ -194,8 +230,8 @@ export default function Today() {
             return (
               <View key={slot} style={s.meal}>
                 <View style={s.mealHead}>
-                  <View style={s.mealIcon}>
-                    <Ionicons name={MEAL_ICON[slot]} size={20} color={colors.accent} />
+                  <View style={[s.mealIcon, { backgroundColor: SLOT_COLOR[slot].bg }]}>
+                    <Ionicons name={MEAL_ICON[slot]} size={20} color={SLOT_COLOR[slot].fg} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.mealName}>{cap(slot)}</Text>
@@ -203,8 +239,13 @@ export default function Today() {
                       {list.length ? `${r0(kcal).toLocaleString()} kcal · ${list.length} ${list.length === 1 ? 'item' : 'items'}` : 'Nothing yet'}
                     </Text>
                   </View>
-                  <Pressable style={s.mealAdd} onPress={() => add('/add', slot)} hitSlop={6} accessibilityLabel={`Add to ${slot}`}>
-                    <Ionicons name="add" size={22} color={colors.white} />
+                  <Pressable
+                    style={({ pressed }) => [s.mealAdd, { backgroundColor: SLOT_COLOR[slot].bg }, pressed && s.pressed]}
+                    onPress={() => add('/add', slot)}
+                    hitSlop={6}
+                    accessibilityLabel={`Add to ${slot}`}
+                  >
+                    <Ionicons name="add" size={22} color={SLOT_COLOR[slot].fg} />
                   </Pressable>
                 </View>
                 {list.map((e) => (
@@ -213,9 +254,7 @@ export default function Today() {
                       <Text style={s.itemName} numberOfLines={1}>
                         {e.name}
                       </Text>
-                      <Text style={s.itemMeta}>
-                        {r0(e.grams)} g · P {r0(e.protein)} · C {r0(e.carbs)} · F {r0(e.fat)}
-                      </Text>
+                      <Macros style={s.itemMeta} prefix={`${r0(e.grams)} g`} protein={e.protein} carbs={e.carbs} fat={e.fat} />
                     </View>
                     <Text style={s.itemKcal}>{r0(e.kcal)}</Text>
                     <Pressable onPress={() => remove(e)} hitSlop={10} accessibilityLabel={`Delete ${e.name}`}>
@@ -227,7 +266,10 @@ export default function Today() {
             );
           })}
           {!entries.length && (
-            <Text style={s.hint}>{isToday ? 'Snap a photo, scan a barcode, or search to log your first food today.' : 'Nothing was logged on this day.'}</Text>
+            <View style={s.empty}>
+              <Text style={s.emptyEmoji}>{isToday ? '🍽️' : '📅'}</Text>
+              <Text style={s.hint}>{isToday ? 'Snap a photo, scan a barcode, or search to log your first food today.' : 'Nothing was logged on this day.'}</Text>
+            </View>
           )}
         </View>
       </ScrollView>
@@ -235,20 +277,32 @@ export default function Today() {
   );
 }
 
-function Macro({ label, value, goal, color }: { label: string; value: number; goal: number; color: string }) {
+function Macro({ label, value, goal, color, soft }: { label: string; value: number; goal: number; color: string; soft: string }) {
   const pct = Math.min(100, goal > 0 ? (value / goal) * 100 : 0);
   const rest = goal - value;
+  const hit = goal > 0 && rest <= 0 && rest > -goal * 0.1;
   return (
-    <View style={s.macro}>
-      <Text style={s.macroLabel}>{label}</Text>
+    <View style={[s.macro, { backgroundColor: soft }]}>
+      <View style={s.macroTop}>
+        <Text style={[s.macroLabel, { color }]}>{label}</Text>
+        {hit && <Ionicons name="checkmark-circle" size={16} color={color} />}
+      </View>
       <Text style={s.macroVal}>
         {r0(value)}
         <Text style={s.macroGoal}> / {r0(goal)} g</Text>
       </Text>
-      <View style={s.macroTrack}>
-        <View style={[s.macroFill, { width: `${pct}%`, backgroundColor: color }]} />
-      </View>
+      <Bar pct={pct} color={color} track="rgba(0,0,0,0.07)" style={{ marginTop: 6 }} />
       <Text style={s.macroLeft}>{rest >= 0 ? `${r0(rest)} g left` : `${r0(-rest)} g over`}</Text>
+    </View>
+  );
+}
+
+function Extra({ label, value, pct, color }: { label: string; value: string; pct?: number; color?: string }) {
+  return (
+    <View style={s.extra}>
+      <Text style={s.extraLabel}>{label}</Text>
+      <Text style={s.extraVal}>{value}</Text>
+      {pct != null && color ? <Bar pct={pct} color={color} track={colors.line} height={4} style={{ marginTop: 5 }} /> : <View style={{ height: 9 }} />}
     </View>
   );
 }
@@ -284,6 +338,8 @@ const s = StyleSheet.create({
   dateTitle: { color: colors.ink, fontSize: 24, fontWeight: '800', marginTop: 2 },
   streak: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, height: 36, borderRadius: 18 },
   streakText: { color: colors.ink, fontWeight: '800', fontSize: 16 },
+  coach: { backgroundColor: colors.accentSoft, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, marginTop: 12 },
+  coachText: { color: colors.accent, fontSize: 14, fontWeight: '600', lineHeight: 20 },
 
   week: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 2 },
   weekArrow: { width: 22, alignItems: 'center' },
@@ -303,12 +359,19 @@ const s = StyleSheet.create({
 
   macros: { flexDirection: 'row', gap: 8, marginTop: 16 },
   macro: { flex: 1, backgroundColor: colors.bg, borderRadius: 14, padding: 10 },
+  macroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   macroLabel: { color: colors.mute, fontSize: 12, fontWeight: '700' },
   macroVal: { color: colors.ink, fontSize: 18, fontWeight: '800', marginTop: 2 },
   macroGoal: { fontSize: 12, fontWeight: '600', color: colors.mute },
-  macroTrack: { height: 6, borderRadius: 3, backgroundColor: colors.line, marginTop: 6, overflow: 'hidden' },
-  macroFill: { height: '100%', borderRadius: 3 },
   macroLeft: { color: colors.mute, fontSize: 11, marginTop: 4 },
+  extras: { flexDirection: 'row', gap: 8, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line },
+  extra: { flex: 1, paddingHorizontal: 4 },
+  extraLabel: { color: colors.mute, fontSize: 11, fontWeight: '700' },
+  extraVal: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
+  extrasNote: { color: colors.mute, fontSize: 11, marginTop: 8, textAlign: 'center' },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.94 }] },
+  empty: { alignItems: 'center', paddingVertical: 10 },
+  emptyEmoji: { fontSize: 34, marginBottom: 4 },
 
   body: { padding: 16 },
   pending: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.note, borderRadius: 14, padding: 14, marginBottom: 14 },
@@ -325,7 +388,7 @@ const s = StyleSheet.create({
   mealIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   mealName: { fontSize: 16, fontWeight: '800', color: colors.ink },
   mealMeta: { fontSize: 13, color: colors.mute, marginTop: 1 },
-  mealAdd: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  mealAdd: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: colors.line },
   itemName: { fontSize: 15, fontWeight: '600', color: colors.ink },
   itemMeta: { fontSize: 12, color: colors.mute, marginTop: 2 },

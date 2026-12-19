@@ -16,6 +16,9 @@ export type AiItem = {
   protein: number;
   carbs: number;
   fat: number;
+  fiber: number | null; // g
+  sugar: number | null; // g
+  sodium: number | null; // mg
   confidence: 'high' | 'medium' | 'low' | '';
 };
 
@@ -40,13 +43,15 @@ Rules:
 - ask: one short question about likely hidden calories (cooking oil, sugar, milk type), or "" if none.
 - If there is no food or drink, return an empty items list and explain in ask.
 Reply with only this JSON:
-{"title":"short meal name","kind":"meal|drink|supplement|packaged","items":[{"name":"","portion":"e.g. 1 cup","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"confidence":"high|medium|low"}],"ask":""}
-All nutrient values are for the item's estimated grams. Protein, carbs and fat are in grams.`;
+{"title":"short meal name","kind":"meal|drink|supplement|packaged","items":[{"name":"","portion":"e.g. 1 cup","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium":0,"confidence":"high|medium|low"}],"ask":""}
+All nutrient values are for the item's estimated grams. Protein, carbs, fat, fiber and sugar are in grams; sodium is in milligrams.`;
 
 const num = (v: unknown) => {
   const x = typeof v === 'string' ? parseFloat(v) : typeof v === 'number' ? v : NaN;
   return Number.isFinite(x) && x >= 0 ? x : 0;
 };
+/** Like num, but a missing value stays unknown (null). */
+const opt = (v: unknown) => (v == null || v === '' ? null : num(v));
 
 /** Validate and clean the model's JSON; never trust its shape. */
 export function parseAiJson(text: string): AiResult | null {
@@ -68,6 +73,9 @@ export function parseAiJson(text: string): AiResult | null {
     protein: num(it?.protein),
     carbs: num(it?.carbs),
     fat: num(it?.fat),
+    fiber: opt(it?.fiber),
+    sugar: opt(it?.sugar),
+    sodium: opt(it?.sodium),
     confidence: ['high', 'medium', 'low'].includes(it?.confidence) ? it.confidence : '',
   }));
   return {
