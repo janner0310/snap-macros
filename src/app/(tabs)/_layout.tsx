@@ -35,6 +35,7 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Today', headerShown: false, tabBarIcon: icon('restaurant', 'restaurant-outline') }} />
       <Tabs.Screen name="history" options={{ title: 'Progress', headerShown: false, tabBarIcon: icon('stats-chart', 'stats-chart-outline') }} />
+      <Tabs.Screen name="coach" options={{ title: 'Coach', headerShown: false, tabBarIcon: icon('sparkles', 'sparkles-outline') }} />
       <Tabs.Screen name="goals" options={{ title: 'Goals', tabBarIcon: icon('trophy', 'trophy-outline') }} />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('cloud', 'cloud-outline') }} />
     </Tabs>

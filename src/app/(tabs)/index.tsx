@@ -8,12 +8,15 @@ import { Bar } from '@/components/Bar';
 import { Macros } from '@/components/Macros';
 import { Ring } from '@/components/Ring';
 import {
+  addEntry,
   DEFAULT_GOALS,
   deleteEntry,
   entriesForDate,
   getGoals,
+  getSupplements,
   listPendingPhotos,
   loggedDates,
+  newId,
   type Entry,
   type Goals,
   type PendingPhoto,
@@ -22,12 +25,13 @@ import { coachLine, fiberGoal, SODIUM_LIMIT } from '@/lib/coach';
 import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, r0, ymd } from '@/lib/dates';
 import { greeting, streak, weekStart } from '@/lib/stats';
+import { doseGrams, doseText, supplementLabel, type Supplement } from '@/lib/supplements';
 import { useSyncStatus } from '@/lib/sync';
 import { cap, colors, SLOT_COLOR, SLOT_ICON, type Slot } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 const MAIN_MEALS: Slot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
-const EXTRA_MEALS: Slot[] = ['drink', 'supplement'];
+const EXTRA_MEALS: Slot[] = ['drink']; // supplements have their own checklist card
 
 export default function Today() {
   const db = useSQLiteContext();
@@ -39,6 +43,8 @@ export default function Today() {
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [pending, setPending] = useState<PendingPhoto[]>([]);
   const [logged, setLogged] = useState<string[]>([]);
+  const [supps, setSupps] = useState<Supplement[]>([]);
+  const [toggling, setToggling] = useState(false);
   const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
 
   // Opening Today from the Progress screen jumps to that day (`at` makes each tap count, even for the same day).
@@ -49,7 +55,8 @@ export default function Today() {
   }
 
   const load = useCallback(async () => {
-    const [e, g, p, l] = await Promise.all([entriesForDate(db, date), getGoals(db), listPendingPhotos(db), loggedDates(db)]);
+    const [e, g, p, l, sp] = await Promise.all([entriesForDate(db, date), getGoals(db), listPendingPhotos(db), loggedDates(db), getSupplements(db)]);
+    setSupps(sp);
     setEntries(e);
     setGoals(g);
     setPending(p);
@@ -91,6 +98,39 @@ export default function Today() {
       load();
     });
 
+  const suppEntries = entries.filter((e) => e.slot === 'supplement');
+  const takenOf = (x: Supplement) => suppEntries.find((e) => e.name === supplementLabel(x));
+  const suppLabels = new Set(supps.map(supplementLabel));
+  const otherSupps = suppEntries.filter((e) => !suppLabels.has(e.name));
+  const takenCount = supps.filter((x) => takenOf(x)).length;
+
+  /** Tap a supplement to mark it taken (logs it) or not taken (removes that log). */
+  const toggleSupp = async (x: Supplement) => {
+    if (toggling) return;
+    setToggling(true);
+    try {
+      const got = takenOf(x);
+      if (got) await deleteEntry(db, got.id);
+      else
+        await addEntry(db, {
+          id: newId(),
+          date,
+          ts: Date.now(),
+          slot: 'supplement',
+          name: supplementLabel(x),
+          grams: doseGrams(x),
+          kcal: x.kcal,
+          protein: x.protein,
+          carbs: x.carbs,
+          fat: x.fat,
+          source: 'manual',
+        });
+      await load();
+    } finally {
+      setToggling(false);
+    }
+  };
+
   const add = (pathname: '/add' | '/photo' | '/scan', slot?: Slot) =>
     router.push({ pathname, params: slot ? { date, slot } : { date } });
   // Snap meal goes straight to the camera.
@@ -116,9 +156,13 @@ export default function Today() {
             )}
           </View>
 
-          <View style={s.coach}>
+          <Pressable style={({ pressed }) => [s.coach, pressed && { opacity: 0.8 }]} onPress={() => router.push('/coach')} accessibilityHint="Opens the AI coach">
             <Text style={s.coachText}>{coach}</Text>
-          </View>
+            <View style={s.coachAsk}>
+              <Ionicons name="sparkles" size={14} color={colors.accent} />
+              <Text style={s.coachAskText}>Ask coach</Text>
+            </View>
+          </Pressable>
 
           {/* Week strip */}
           <View style={s.week}>
@@ -266,6 +310,71 @@ export default function Today() {
               </View>
             );
           })}
+          {/* Supplements checklist */}
+          <View style={s.meal}>
+            <View style={s.mealHead}>
+              <View style={[s.mealIcon, { backgroundColor: SLOT_COLOR.supplement.bg }]}>
+                <Ionicons name="flask" size={20} color={SLOT_COLOR.supplement.fg} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.mealName}>Supplements</Text>
+                <Text style={s.mealMeta}>
+                  {supps.length
+                    ? takenCount === supps.length
+                      ? `All ${supps.length} taken ✓`
+                      : `${takenCount} of ${supps.length} taken`
+                    : 'Track creatine, fish oil, vitamins and more'}
+                </Text>
+              </View>
+              <Pressable
+                style={({ pressed }) => [s.manage, pressed && s.pressed]}
+                onPress={() => router.push('/supplements')}
+                accessibilityLabel={supps.length ? 'Manage supplements' : 'Set up supplements'}
+              >
+                <Text style={s.manageText}>{supps.length ? 'Manage' : 'Set up'}</Text>
+              </Pressable>
+            </View>
+            {supps.map((x) => {
+              const got = takenOf(x);
+              return (
+                <Pressable
+                  key={x.id}
+                  style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
+                  onPress={() => toggleSupp(x)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: !!got }}
+                  accessibilityLabel={`${x.name} ${doseText(x)}`}
+                >
+                  <Ionicons
+                    name={got ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={26}
+                    color={got ? SLOT_COLOR.supplement.fg : colors.line}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[s.itemName, got && { color: colors.mute }]}>{x.name}</Text>
+                    <Text style={s.itemMeta}>
+                      {doseText(x)}
+                      {got ? ` · taken ${new Date(got.ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : ''}
+                    </Text>
+                  </View>
+                  {x.kcal > 0 && <Text style={s.itemMeta}>{Math.round(x.kcal)} kcal</Text>}
+                </Pressable>
+              );
+            })}
+            {otherSupps.map((e) => (
+              <Pressable key={e.id} style={s.item} onPress={() => router.push({ pathname: '/entry', params: { id: e.id } })}>
+                <Ionicons name="checkmark-circle" size={26} color={SLOT_COLOR.supplement.fg} />
+                <View style={{ flex: 1 }}>
+                  <Text style={s.itemName} numberOfLines={1}>
+                    {e.name}
+                  </Text>
+                  <Text style={s.itemMeta}>Logged {new Date(e.ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</Text>
+                </View>
+                <Text style={s.itemKcal}>{r0(e.kcal)}</Text>
+              </Pressable>
+            ))}
+          </View>
+
           {!entries.length && (
             <View style={s.empty}>
               <Text style={s.emptyEmoji}>{isToday ? '🍽️' : '📅'}</Text>
@@ -339,8 +448,10 @@ const s = StyleSheet.create({
   dateTitle: { color: colors.ink, fontSize: 24, fontWeight: '800', marginTop: 2 },
   streak: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, height: 36, borderRadius: 18 },
   streakText: { color: colors.ink, fontWeight: '800', fontSize: 16 },
-  coach: { backgroundColor: colors.accentSoft, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, marginTop: 12 },
-  coachText: { color: colors.accent, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+  coach: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, marginTop: 12 },
+  coachAsk: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.white, borderRadius: 12, paddingHorizontal: 8, height: 26 },
+  coachAskText: { color: colors.accent, fontWeight: '700', fontSize: 12 },
+  coachText: { flex: 1, color: colors.accent, fontSize: 14, fontWeight: '600', lineHeight: 20 },
 
   week: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 2 },
   weekArrow: { width: 22, alignItems: 'center' },
@@ -389,6 +500,8 @@ const s = StyleSheet.create({
   mealIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   mealName: { fontSize: 16, fontWeight: '800', color: colors.ink },
   mealMeta: { fontSize: 13, color: colors.mute, marginTop: 1 },
+  manage: { backgroundColor: SLOT_COLOR.supplement.bg, borderRadius: 16, paddingHorizontal: 12, height: 32, justifyContent: 'center' },
+  manageText: { color: SLOT_COLOR.supplement.fg, fontWeight: '700', fontSize: 13 },
   mealAdd: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: colors.line },
   itemTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },

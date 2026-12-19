@@ -139,3 +139,59 @@ export const aiErrorMessage = (e: AiError, detail?: string) =>
     bad_response: "The AI's answer couldn't be read. Try again, or add the food by hand.",
     failed: `The AI request failed${detail ? `: ${detail}` : '.'}`,
   })[e];
+
+// --- Chat (used by the AI coach) ---
+
+export type ChatTurn = { role: 'user' | 'model'; text: string };
+export type ChatOutcome = { ok: true; text: string } | { ok: false; error: AiError; detail?: string };
+
+/** Gemini answers in markdown; the app shows plain text, so keep it readable. */
+export function plainText(md: string) {
+  return md
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/^\s*[*-]\s+/gm, '• ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** One chat turn: the system instructions, then the conversation so far (last turn is the user's). */
+export async function chat(system: string, turns: ChatTurn[]): Promise<ChatOutcome> {
+  if (!GEMINI_KEY) return { ok: false, error: 'no_key' };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 45000);
+  let res: Response;
+  try {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: system }] },
+        // Only the recent part of the conversation is sent, to keep requests small.
+        contents: turns.slice(-12).map((t) => ({ role: t.role, parts: [{ text: t.text.slice(0, 2000) }] })),
+      }),
+      signal: ctrl.signal,
+    });
+  } catch {
+    return { ok: false, error: 'offline' };
+  } finally {
+    clearTimeout(timer);
+  }
+  if (res.status === 429) return { ok: false, error: 'rate_limited' };
+  let json: any;
+  try {
+    json = await res.json();
+  } catch {
+    return { ok: false, error: 'bad_response' };
+  }
+  if (!res.ok) return { ok: false, error: 'failed', detail: String(json?.error?.message || res.status).slice(0, 200) };
+  if (json?.promptFeedback?.blockReason) return { ok: false, error: 'blocked' };
+  const cand = json?.candidates?.[0];
+  if (cand?.finishReason === 'SAFETY') return { ok: false, error: 'blocked' };
+  const text = (cand?.content?.parts ?? [])
+    .filter((p: any) => !p?.thought)
+    .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+    .join('');
+  return text.trim() ? { ok: true, text: plainText(text) } : { ok: false, error: 'bad_response' };
+}

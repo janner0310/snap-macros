@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Profile, WeighIn } from '@/lib/plan';
+import { cleanList, type Supplement } from '@/lib/supplements';
 import type { Slot } from '@/theme';
 
 export type Entry = {
@@ -285,6 +286,34 @@ export async function saveGoals(db: SQLiteDatabase, g: Goals) {
 // Both live in the settings table, which already syncs: the profile under 'profile',
 // and one row per day under 'weight:YYYY-MM-DD'. A deleted weigh-in keeps its row
 // with an empty value so the delete reaches other phones.
+
+// --- Supplements (list in settings; taken doses are entries in the supplement meal) ---
+
+export async function getSupplements(db: SQLiteDatabase): Promise<Supplement[]> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'supplements'");
+  if (!row?.value) return [];
+  try {
+    return cleanList(JSON.parse(row.value));
+  } catch {
+    return [];
+  }
+}
+
+export async function saveSupplements(db: SQLiteDatabase, list: Supplement[]) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('supplements', ?, ?, 1)", [
+    JSON.stringify(list),
+    Date.now(),
+  ]);
+  changed();
+}
+
+/** Supplement-meal entries between two dates (inclusive), for streaks and checklists. */
+export function supplementEntries(db: SQLiteDatabase, from: string, to: string) {
+  return db.getAllAsync<Entry>(
+    "SELECT * FROM entries WHERE deleted = 0 AND slot = 'supplement' AND date BETWEEN ? AND ? ORDER BY ts",
+    [from, to],
+  );
+}
 
 export async function getProfile(db: SQLiteDatabase): Promise<Profile | null> {
   const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'profile'");
