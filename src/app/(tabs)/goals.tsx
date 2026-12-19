@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DEFAULT_GOALS, getGoals, saveGoals, type Goals } from '@/db';
+import { useSyncStatus } from '@/lib/sync';
 import { colors } from '@/theme';
 
 const FIELDS: { key: keyof Goals; label: string; unit: string }[] = [
@@ -16,10 +17,12 @@ export default function GoalsScreen() {
   const db = useSQLiteContext();
   const [form, setForm] = useState<Record<keyof Goals, string>>({ kcal: '', protein: '', carbs: '', fat: '' });
 
+  const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
+
   useFocusEffect(
     useCallback(() => {
       getGoals(db).then((g) => setForm({ kcal: String(g.kcal), protein: String(g.protein), carbs: String(g.carbs), fat: String(g.fat) }));
-    }, [db]),
+    }, [db, dataVersion]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const save = async () => {

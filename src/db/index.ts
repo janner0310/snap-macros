@@ -36,7 +36,18 @@ export type Product = {
 /** A meal photo taken offline, waiting to be analyzed when the phone is back online. */
 export type PendingPhoto = { id: string; fileUri: string; date: string; slot: string; ts: number };
 
-const DB_VERSION = 3;
+const DB_VERSION = 4;
+
+// --- Change notifications (cloud sync listens to these to back up soon after an edit) ---
+type Listener = () => void;
+const listeners = new Set<Listener>();
+export function onLocalChange(fn: Listener) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+const changed = () => listeners.forEach((fn) => fn());
 
 export async function migrate(db: SQLiteDatabase) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -93,6 +104,23 @@ export async function migrate(db: SQLiteDatabase) {
     `);
     v = 3;
   }
+  if (v === 3) {
+    // Sync bookkeeping: when a row last changed, whether it still needs backing up,
+    // and soft deletes so a delete on one phone reaches the others.
+    await db.execAsync(`
+      ALTER TABLE entries ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE entries ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE entries ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1;
+      UPDATE entries SET updated_at = ts;
+      ALTER TABLE settings ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE settings ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE products ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE products ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1;
+      UPDATE products SET updated_at = fetchedAt;
+      CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+    `);
+    v = 4;
+  }
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }
 
@@ -124,27 +152,32 @@ export function getCachedProduct(db: SQLiteDatabase, barcode: string) {
 
 export async function saveProduct(db: SQLiteDatabase, p: Product) {
   await db.runAsync(
-    `INSERT OR REPLACE INTO products (barcode, name, brand, kcal, protein, carbs, fat, serving, servingLabel, source, fetchedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [p.barcode, p.name, p.brand, p.kcal, p.protein, p.carbs, p.fat, p.serving, p.servingLabel, p.source, p.fetchedAt],
+    `INSERT OR REPLACE INTO products (barcode, name, brand, kcal, protein, carbs, fat, serving, servingLabel, source, fetchedAt, updated_at, dirty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    [p.barcode, p.name, p.brand, p.kcal, p.protein, p.carbs, p.fat, p.serving, p.servingLabel, p.source, p.fetchedAt, Date.now()],
   );
+  changed();
 }
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export async function addEntry(db: SQLiteDatabase, e: Entry) {
   await db.runAsync(
-    'INSERT INTO entries (id, date, ts, slot, name, grams, kcal, protein, carbs, fat, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [e.id, e.date, e.ts, e.slot, e.name, e.grams, e.kcal, e.protein, e.carbs, e.fat, e.source],
+    `INSERT INTO entries (id, date, ts, slot, name, grams, kcal, protein, carbs, fat, source, updated_at, deleted, dirty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1)`,
+    [e.id, e.date, e.ts, e.slot, e.name, e.grams, e.kcal, e.protein, e.carbs, e.fat, e.source, Date.now()],
   );
+  changed();
 }
 
+/** Soft delete: the row stays (marked deleted) so the delete can sync to other phones. */
 export async function deleteEntry(db: SQLiteDatabase, id: string) {
-  await db.runAsync('DELETE FROM entries WHERE id = ?', [id]);
+  await db.runAsync('UPDATE entries SET deleted = 1, updated_at = ?, dirty = 1 WHERE id = ?', [Date.now(), id]);
+  changed();
 }
 
 export function entriesForDate(db: SQLiteDatabase, date: string) {
-  return db.getAllAsync<Entry>('SELECT * FROM entries WHERE date = ? ORDER BY ts', [date]);
+  return db.getAllAsync<Entry>('SELECT * FROM entries WHERE date = ? AND deleted = 0 ORDER BY ts', [date]);
 }
 
 export type DayTotal = { date: string; kcal: number; protein: number; carbs: number; fat: number; n: number };
@@ -152,14 +185,14 @@ export type DayTotal = { date: string; kcal: number; protein: number; carbs: num
 export function dailyTotals(db: SQLiteDatabase, limit = 30) {
   return db.getAllAsync<DayTotal>(
     `SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, COUNT(*) AS n
-     FROM entries GROUP BY date ORDER BY date DESC LIMIT ?`,
+     FROM entries WHERE deleted = 0 GROUP BY date ORDER BY date DESC LIMIT ?`,
     [limit],
   );
 }
 
 export async function recentFoods(db: SQLiteDatabase, limit = 8) {
   return db.getAllAsync<Entry>(
-    `SELECT * FROM entries WHERE ts IN (SELECT MAX(ts) FROM entries GROUP BY lower(name))
+    `SELECT * FROM entries WHERE deleted = 0 AND ts IN (SELECT MAX(ts) FROM entries WHERE deleted = 0 GROUP BY lower(name))
      ORDER BY ts DESC LIMIT ?`,
     [limit],
   );
@@ -176,5 +209,23 @@ export async function getGoals(db: SQLiteDatabase): Promise<Goals> {
 }
 
 export async function saveGoals(db: SQLiteDatabase, g: Goals) {
-  await db.runAsync("INSERT OR REPLACE INTO settings (key, value) VALUES ('goals', ?)", [JSON.stringify(g)]);
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('goals', ?, ?, 1)", [
+    JSON.stringify(g),
+    Date.now(),
+  ]);
+  changed();
+}
+
+// --- Sync state (cursors, last account) - stays on this phone, never synced ---
+export async function getSyncState(db: SQLiteDatabase, key: string) {
+  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM sync_state WHERE key = ?', [key]);
+  return row?.value ?? null;
+}
+
+export async function setSyncState(db: SQLiteDatabase, key: string, value: string) {
+  await db.runAsync('INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)', [key, value]);
+}
+
+export async function clearSyncState(db: SQLiteDatabase) {
+  await db.runAsync('DELETE FROM sync_state');
 }

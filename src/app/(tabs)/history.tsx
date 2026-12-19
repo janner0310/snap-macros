@@ -4,12 +4,14 @@ import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { dailyTotals, DEFAULT_GOALS, getGoals, type DayTotal, type Goals } from '@/db';
 import { dayLabel, r0 } from '@/lib/dates';
+import { useSyncStatus } from '@/lib/sync';
 import { colors } from '@/theme';
 
 export default function History() {
   const db = useSQLiteContext();
   const [days, setDays] = useState<DayTotal[]>([]);
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
+  const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
 
   useFocusEffect(
     useCallback(() => {
@@ -17,7 +19,7 @@ export default function History() {
         setDays(d);
         setGoals(g);
       });
-    }, [db]),
+    }, [db, dataVersion]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const avg = (k: 'kcal' | 'protein') => (days.length ? days.slice(0, 7).reduce((a, d) => a + d[k], 0) / Math.min(7, days.length) : 0);

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MacroBar } from '@/components/MacroBar';
 import { DEFAULT_GOALS, deleteEntry, entriesForDate, getGoals, listPendingPhotos, type Entry, type Goals, type PendingPhoto } from '@/db';
 import { addDays, dayLabel, r0, ymd } from '@/lib/dates';
+import { useSyncStatus } from '@/lib/sync';
 import { cap, colors, SLOTS } from '@/theme';
 
 export default function Today() {
@@ -16,13 +17,14 @@ export default function Today() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [pending, setPending] = useState<PendingPhoto[]>([]);
+  const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
 
   const load = useCallback(async () => {
     const [e, g, p] = await Promise.all([entriesForDate(db, date), getGoals(db), listPendingPhotos(db)]);
     setEntries(e);
     setGoals(g);
     setPending(p);
-  }, [db, date]);
+  }, [db, date, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFocusEffect(
     useCallback(() => {
