@@ -199,7 +199,7 @@ export default function PhotoScreen() {
             </View>
             <Text style={s.label}>Or describe it (also adds detail to a photo)</Text>
             <View style={s.row}>
-              <TextInput style={[s.input, { flex: 1 }]} placeholder="2 eggs, toast, black coffee" value={text} onChangeText={setText} returnKeyType="go" onSubmitEditing={() => text.trim() && run(null, text.trim())} />
+              <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="2 eggs, toast, black coffee" value={text} onChangeText={setText} returnKeyType="go" onSubmitEditing={() => text.trim() && run(null, text.trim())} />
               <Pressable style={[s.go, !text.trim() && { opacity: 0.4 }]} disabled={!text.trim()} onPress={() => run(null, text.trim())}>
                 <Text style={s.btnText}>Go</Text>
               </Pressable>
@@ -265,7 +265,7 @@ export default function PhotoScreen() {
               return (
                 <View key={i} style={s.item}>
                   <View style={s.row}>
-                    <TextInput style={[s.input, { flex: 1 }]} value={it.name} onChangeText={(v) => setItem(i, { name: v })} accessibilityLabel="Item name" />
+                    <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} value={it.name} onChangeText={(v) => setItem(i, { name: v })} accessibilityLabel="Item name" />
                     {it.g0 > 0 && (
                       <View style={s.gramWrap}>
                         <TextInput style={[s.input, s.gram]} keyboardType="decimal-pad" value={it.g} onChangeText={(v) => setItem(i, { g: v })} accessibilityLabel="Grams" />

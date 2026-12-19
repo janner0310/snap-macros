@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { searchFoods, type Food } from '@/data/foods';
 import { addEntry, newId, recentFoods, type Entry } from '@/db';
@@ -24,6 +24,7 @@ export default function AddFood() {
   const [recent, setRecent] = useState<Entry[]>([]);
   const [manual, setManual] = useState(false);
   const [m, setM] = useState({ name: '', grams: '', kcal: '', protein: '', carbs: '', fat: '' });
+  const list = useRef<FlatList<Food>>(null);
 
   useEffect(() => {
     recentFoods(db).then(setRecent);
@@ -115,7 +116,7 @@ export default function AddFood() {
         <View style={s.panel}>
           <Text style={s.pickedName}>{picked.name}</Text>
           <View style={s.row}>
-            <TextInput style={[s.input, { flex: 1 }]} keyboardType="decimal-pad" value={grams} onChangeText={setGrams} accessibilityLabel="Grams" />
+            <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} keyboardType="decimal-pad" value={grams} onChangeText={setGrams} accessibilityLabel="Grams" />
             <Text style={s.unit}>g</Text>
             {[0.5, 1, 2].map((x) => (
               <Pressable key={x} style={s.mult} onPress={() => setGrams(String(r0(picked.serving * x)))}>
@@ -159,6 +160,7 @@ export default function AddFood() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <FlatList
+        ref={list}
         data={results}
         keyExtractor={(f) => f.name}
         ListHeaderComponent={header}
@@ -169,7 +171,12 @@ export default function AddFood() {
         renderItem={({ item }) => (
           <Pressable
             style={[s.food, picked?.name === item.name && { backgroundColor: colors.card }]}
-            onPress={() => { setPicked(item); setGrams(String(item.serving)); setManual(false); }}
+            onPress={() => {
+              setPicked(item);
+              setGrams(String(item.serving));
+              setManual(false);
+              list.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
           >
             <View style={{ flex: 1 }}>
               <Text style={s.foodName}>{item.name}</Text>

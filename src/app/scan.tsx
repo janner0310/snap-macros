@@ -179,7 +179,7 @@ export default function Scan() {
                   {[state.product.brand, state.cached ? 'saved on this phone' : 'from Open Food Facts'].filter(Boolean).join(' · ')}
                 </Text>
                 <View style={s.row}>
-                  <TextInput style={[s.input, { flex: 1 }]} keyboardType="decimal-pad" value={grams} onChangeText={setGrams} accessibilityLabel="Grams" />
+                  <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} keyboardType="decimal-pad" value={grams} onChangeText={setGrams} accessibilityLabel="Grams" />
                   <Text style={s.meta}>g</Text>
                   {state.product.serving
                     ? [0.5, 1, 2].map((x) => (
