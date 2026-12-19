@@ -212,6 +212,35 @@ export async function deleteEntry(db: SQLiteDatabase, id: string) {
   changed();
 }
 
+export function getEntry(db: SQLiteDatabase, id: string) {
+  return db.getFirstAsync<Entry>('SELECT * FROM entries WHERE id = ? AND deleted = 0', [id]);
+}
+
+/** Change an entry's meal, or its amount (every nutrient scales with the grams). */
+export async function updateEntry(db: SQLiteDatabase, e: Entry, change: { slot?: string; grams?: number }) {
+  const f = change.grams != null && e.grams > 0 ? change.grams / e.grams : 1;
+  const sc = (v: number) => Math.round(v * f * 10) / 10;
+  const scOpt = (v: number | null | undefined, digits = 10) => (v == null ? null : Math.round(v * f * digits) / digits);
+  await db.runAsync(
+    `UPDATE entries SET slot = ?, grams = ?, kcal = ?, protein = ?, carbs = ?, fat = ?, fiber = ?, sugar = ?, sodium = ?, updated_at = ?, dirty = 1
+     WHERE id = ?`,
+    [
+      change.slot ?? e.slot,
+      change.grams != null && e.grams > 0 ? change.grams : e.grams,
+      sc(e.kcal),
+      sc(e.protein),
+      sc(e.carbs),
+      sc(e.fat),
+      scOpt(e.fiber),
+      scOpt(e.sugar),
+      scOpt(e.sodium, 1),
+      Date.now(),
+      e.id,
+    ],
+  );
+  changed();
+}
+
 export function entriesForDate(db: SQLiteDatabase, date: string) {
   return db.getAllAsync<Entry>('SELECT * FROM entries WHERE date = ? AND deleted = 0 ORDER BY ts', [date]);
 }

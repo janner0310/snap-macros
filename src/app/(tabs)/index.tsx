@@ -244,13 +244,20 @@ export default function Today() {
                 </View>
                 {list.map((e) => (
                   <View key={e.id} style={s.item}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.itemName} numberOfLines={1}>
-                        {e.name}
-                      </Text>
-                      <Macros style={s.itemMeta} prefix={`${r0(e.grams)} g`} protein={e.protein} carbs={e.carbs} fat={e.fat} />
-                    </View>
-                    <Text style={s.itemKcal}>{r0(e.kcal)}</Text>
+                    <Pressable
+                      style={({ pressed }) => [s.itemTap, pressed && { opacity: 0.6 }]}
+                      onPress={() => router.push({ pathname: '/entry', params: { id: e.id } })}
+                      accessibilityLabel={`${e.name}, ${r0(e.kcal)} kcal. Show details`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.itemName} numberOfLines={1}>
+                          {e.name}
+                        </Text>
+                        <Macros style={s.itemMeta} prefix={e.grams > 0 ? `${r0(e.grams)} g` : undefined} protein={e.protein} carbs={e.carbs} fat={e.fat} />
+                      </View>
+                      <Text style={s.itemKcal}>{r0(e.kcal)}</Text>
+                      <Ionicons name="chevron-forward" size={16} color={colors.line} />
+                    </Pressable>
                     <Pressable onPress={() => remove(e)} hitSlop={10} accessibilityLabel={`Delete ${e.name}`}>
                       <Ionicons name="close" size={20} color={colors.mute} />
                     </Pressable>
@@ -384,6 +391,7 @@ const s = StyleSheet.create({
   mealMeta: { fontSize: 13, color: colors.mute, marginTop: 1 },
   mealAdd: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: colors.line },
+  itemTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   itemName: { fontSize: 15, fontWeight: '600', color: colors.ink },
   itemMeta: { fontSize: 12, color: colors.mute, marginTop: 2 },
   itemKcal: { fontSize: 16, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },

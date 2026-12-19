@@ -20,6 +20,7 @@ export default function RootLayout() {
         <Stack.Screen name="add" options={{ title: 'Add food', presentation: 'modal' }} />
         <Stack.Screen name="scan" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="photo" options={{ title: 'Photo', presentation: 'modal' }} />
+        <Stack.Screen name="entry" options={{ title: 'Food details', presentation: 'modal' }} />
         <Stack.Screen name="plan" options={{ title: 'Your plan', presentation: 'modal' }} />
         <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
       </Stack>
