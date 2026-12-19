@@ -15,9 +15,9 @@ const num = (v: string) => {
 
 export default function AddFood() {
   const db = useSQLiteContext();
-  const params = useLocalSearchParams<{ date?: string }>();
+  const params = useLocalSearchParams<{ date?: string; slot?: string }>();
   const date = params.date ?? ymd(new Date());
-  const [slot, setSlot] = useState<Slot>(defaultSlot());
+  const [slot, setSlot] = useState<Slot>(SLOTS.includes(params.slot as Slot) ? (params.slot as Slot) : defaultSlot());
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<Food | null>(null);
   const [grams, setGrams] = useState('');

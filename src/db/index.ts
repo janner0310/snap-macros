@@ -229,3 +229,35 @@ export async function setSyncState(db: SQLiteDatabase, key: string, value: strin
 export async function clearSyncState(db: SQLiteDatabase) {
   await db.runAsync('DELETE FROM sync_state');
 }
+
+// --- Summaries for the Progress screen and Today header ---
+
+/** Per-day totals between two dates (inclusive), oldest first. */
+export function totalsBetween(db: SQLiteDatabase, from: string, to: string) {
+  return db.getAllAsync<DayTotal>(
+    `SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, COUNT(*) AS n
+     FROM entries WHERE deleted = 0 AND date BETWEEN ? AND ? GROUP BY date ORDER BY date`,
+    [from, to],
+  );
+}
+
+export type TopFood = { name: string; times: number; kcal: number; protein: number };
+
+/** Most often logged foods between two dates. */
+export function topFoods(db: SQLiteDatabase, from: string, to: string, limit = 5) {
+  return db.getAllAsync<TopFood>(
+    `SELECT MIN(name) AS name, COUNT(*) AS times, SUM(kcal) AS kcal, SUM(protein) AS protein
+     FROM entries WHERE deleted = 0 AND date BETWEEN ? AND ?
+     GROUP BY lower(name) ORDER BY times DESC, kcal DESC LIMIT ?`,
+    [from, to, limit],
+  );
+}
+
+/** Dates with at least one entry, newest first (for streaks and the week strip). */
+export async function loggedDates(db: SQLiteDatabase, limit = 400) {
+  const rows = await db.getAllAsync<{ date: string }>(
+    'SELECT DISTINCT date FROM entries WHERE deleted = 0 ORDER BY date DESC LIMIT ?',
+    [limit],
+  );
+  return rows.map((r) => r.date);
+}
