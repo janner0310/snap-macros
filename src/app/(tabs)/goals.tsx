@@ -6,8 +6,8 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vi
 import { WeightChart } from '@/components/WeightChart';
 import { DEFAULT_GOALS, deleteWeighIn, getGoals, getProfile, listWeighIns, saveGoals, saveProfile, saveWeighIn, type Goals } from '@/db';
 import { confirmDestructive } from '@/lib/confirm';
-import { fromYmd, r1, weeksFromNow, ymd } from '@/lib/dates';
-import { bmi, bmiLabel, healthyRange, makePlan, PACES, weeklyTrend, type Profile, type WeighIn } from '@/lib/plan';
+import { fromYmd, monthYear, r1, weeksFromNow, ymd } from '@/lib/dates';
+import { bmi, bmiLabel, currentPace, healthyRange, makePlan, PACES, paceForDate, weeklyTrend, type Profile, type WeighIn } from '@/lib/plan';
 import { useSyncStatus } from '@/lib/sync';
 import { colors } from '@/theme';
 
@@ -78,10 +78,13 @@ export default function GoalsScreen() {
   const trend = weeklyTrend(weights, ymd(new Date()));
 
   // Re-plan from the latest weight so the goal date and targets stay current.
-  const livePlan =
+  const today = ymd(new Date());
+  const liveProfile: Profile | null =
     profile && current != null
-      ? makePlan({ ...profile, weightKg: current, goalWeightKg: profile.goal === 'maintain' ? current : profile.goalWeightKg })
+      ? { ...profile, weightKg: current, goalWeightKg: profile.goal === 'maintain' ? current : profile.goalWeightKg }
       : null;
+  if (liveProfile) liveProfile.paceKgPerWeek = currentPace(liveProfile, today);
+  const livePlan = liveProfile ? makePlan(liveProfile) : null;
   const outdated = profile != null && current != null && Math.abs(current - profile.weightKg) >= 1;
   const reached =
     profile != null &&
@@ -90,14 +93,27 @@ export default function GoalsScreen() {
 
   const updateTargets = async () => {
     if (!profile || current == null || !livePlan) return;
-    await saveProfile(db, { ...profile, weightKg: current });
+    await saveProfile(db, liveProfile ?? { ...profile, weightKg: current });
     await saveGoals(db, livePlan.goals);
     setNote(`Targets updated for ${r1(current)} kg: ${livePlan.goals.kcal.toLocaleString()} kcal a day.`);
     load();
   };
 
   const macroKcal = (parseFloat(form.protein) || 0) * 4 + (parseFloat(form.carbs) || 0) * 4 + (parseFloat(form.fat) || 0) * 9;
-  const paceLabel = profile && profile.goal !== 'maintain' ? PACES[profile.goal].find((p) => p.kg === profile.paceKgPerWeek)?.label : null;
+  const paceLabel =
+    profile && profile.goal !== 'maintain'
+      ? profile.targetDate
+        ? `Reach by ${monthYear(profile.targetDate)} · ${r1(liveProfile?.paceKgPerWeek ?? profile.paceKgPerWeek)} kg/week`
+        : PACES[profile.goal].find((p) => p.kg === profile.paceKgPerWeek)?.label
+      : null;
+  const target =
+    profile?.targetDate && current != null && profile.goal !== 'maintain'
+      ? paceForDate(profile.goal, current, profile.goalWeightKg, profile.targetDate, today)
+      : null;
+  const daysLeft = profile?.targetDate ? Math.ceil((Date.parse(profile.targetDate + 'T00:00:00') - Date.parse(today + 'T00:00:00')) / 86400000) : null;
+  // Moving toward the goal at 85% or more of the needed pace counts as on track.
+  const onTrack =
+    target && trend != null ? (profile!.goal === 'lose' ? -trend : trend) >= target.required * 0.85 : null;
   const range = profile ? healthyRange(profile.heightCm) : null;
   const toGo = profile && current != null && profile.goal !== 'maintain' ? Math.abs(profile.goalWeightKg - current) : null;
   const goalDate =
@@ -146,7 +162,31 @@ export default function GoalsScreen() {
             {toGo != null && !reached && <Stat label="To go" value={`${r1(toGo)} kg`} />}
           </View>
 
-          {goalDate && (
+          {profile.targetDate && !reached && daysLeft != null && (
+            <View style={s.target}>
+              <View style={s.targetHead}>
+                <Ionicons name="flag" size={18} color={colors.accent} />
+                <Text style={s.targetTitle}>
+                  {daysLeft > 0
+                    ? `${daysLeft.toLocaleString()} ${daysLeft === 1 ? 'day' : 'days'} to ${monthYear(profile.targetDate)}`
+                    : `Target date ${monthYear(profile.targetDate)} has passed`}
+                </Text>
+              </View>
+              <Text style={s.targetText}>
+                {daysLeft <= 0 || !target
+                  ? 'Edit your plan to choose a new date. Your targets keep you moving at a safe pace meanwhile.'
+                  : target.capped
+                    ? `To arrive on time you'd need ${r1(target.required)} kg a week, faster than is safe for you. At a safe ${target.max} kg a week you'd get there around ${goalDate ?? 'later'}. Consider a later date.`
+                    : onTrack == null
+                      ? `You need about ${r1(target.required)} kg a week. Weigh in a few times a week to see if you're on track.`
+                      : onTrack
+                        ? `On track 👍 You're at ${r1(Math.abs(trend!))} kg a week; you need ${r1(target.required)}.`
+                        : `A bit behind: you need about ${r1(target.required)} kg a week and you're at ${r1(profile.goal === 'lose' ? -trend! : trend!)}. Stick to your calories and it will catch up.`}
+              </Text>
+            </View>
+          )}
+
+          {goalDate && !(target && !target.capped) && (
             <Text style={s.lead}>
               At this pace you&apos;ll reach {r1(profile.goalWeightKg)} kg around {goalDate}.
             </Text>
@@ -284,6 +324,10 @@ const s = StyleSheet.create({
   edit: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 34, borderRadius: 10, backgroundColor: colors.accentSoft },
   editText: { color: colors.accent, fontWeight: '700' },
   win: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 12, padding: 12 },
+  target: { backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12, marginTop: 12 },
+  targetHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  targetTitle: { color: colors.accent, fontWeight: '800', fontSize: 15, flex: 1 },
+  targetText: { color: colors.ink, fontSize: 14, marginTop: 6, lineHeight: 20 },
   winText: { flex: 1, color: colors.ink, fontWeight: '600' },
   stats: { flexDirection: 'row', gap: 8 },
   stat: { flex: 1, backgroundColor: colors.bg, borderRadius: 12, padding: 10 },

@@ -25,6 +25,8 @@ export type Profile = {
   goal: GoalType;
   goalWeightKg: number;
   paceKgPerWeek: number; // 0 when maintaining
+  /** Optional "reach my goal by" date (YYYY-MM-DD). When set, the pace comes from it. */
+  targetDate?: string;
 };
 
 export const ACTIVITIES: { key: Activity; label: string; detail: string; factor: number }[] = [
@@ -48,6 +50,46 @@ export const PACES: Record<Exclude<GoalType, 'maintain'>, { kg: number; label: s
 };
 
 export const KCAL_PER_KG = 7700;
+
+/** Fastest pace we plan for: lose up to 1% of body weight a week (max 1 kg); gain up to 0.5 kg a week. */
+export const maxPace = (goal: GoalType, weightKg: number) =>
+  goal === 'lose' ? Math.min(1, Math.floor(weightKg * 0.01 * 20) / 20) : goal === 'gain' ? 0.5 : 0;
+
+export const MIN_TARGET_WEEKS = 4;
+
+const DAY = 86400000;
+export const weeksBetween = (from: string, to: string) => (Date.parse(to + 'T00:00:00') - Date.parse(from + 'T00:00:00')) / (7 * DAY);
+
+export type TargetPace = {
+  /** kg per week needed to arrive on the date. */
+  required: number;
+  /** kg per week actually planned (capped at the safe maximum). */
+  pace: number;
+  capped: boolean;
+  max: number;
+  weeks: number;
+};
+
+/** Pace needed to go from weightKg to goalWeightKg by targetDate. Null when the date is too close or in the past. */
+export function paceForDate(goal: GoalType, weightKg: number, goalWeightKg: number, targetDate: string, today: string): TargetPace | null {
+  const weeks = weeksBetween(today, targetDate);
+  if (!(weeks >= MIN_TARGET_WEEKS) || goal === 'maintain') return null;
+  const required = Math.abs(goalWeightKg - weightKg) / weeks;
+  const max = maxPace(goal, weightKg);
+  const pace = Math.round(Math.min(required, max) * 100) / 100;
+  return { required, pace, capped: required > max + 0.005, max, weeks };
+}
+
+/** The pace a saved profile should use today: from its target date if it has one, else its chosen pace. */
+export function currentPace(p: Profile, today: string): number {
+  if (p.goal === 'maintain') return 0;
+  if (p.targetDate) {
+    const t = paceForDate(p.goal, p.weightKg, p.goalWeightKg, p.targetDate, today);
+    // Date passed or very close: keep going at the safe maximum rather than stopping.
+    return t ? t.pace : maxPace(p.goal, p.weightKg);
+  }
+  return p.paceKgPerWeek;
+}
 const FLOOR: Record<Sex, number> = { male: 1500, female: 1200 };
 
 export const bmr = (p: Pick<Profile, 'sex' | 'age' | 'heightCm' | 'weightKg'>) =>

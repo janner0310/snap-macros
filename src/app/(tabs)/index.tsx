@@ -23,17 +23,9 @@ import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, r0, ymd } from '@/lib/dates';
 import { greeting, streak, weekStart } from '@/lib/stats';
 import { useSyncStatus } from '@/lib/sync';
-import { cap, colors, SLOT_COLOR, type Slot } from '@/theme';
+import { cap, colors, SLOT_COLOR, SLOT_ICON, type Slot } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
-const MEAL_ICON: Record<Slot, IconName> = {
-  breakfast: 'sunny',
-  lunch: 'partly-sunny',
-  snack: 'nutrition',
-  dinner: 'moon',
-  drink: 'water',
-  supplement: 'flask',
-};
 const MAIN_MEALS: Slot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 const EXTRA_MEALS: Slot[] = ['drink', 'supplement'];
 
@@ -101,6 +93,8 @@ export default function Today() {
 
   const add = (pathname: '/add' | '/photo' | '/scan', slot?: Slot) =>
     router.push({ pathname, params: slot ? { date, slot } : { date } });
+  // Snap meal goes straight to the camera.
+  const snap = () => router.push({ pathname: '/photo', params: { date, camera: '1' } });
 
   const meals = [...MAIN_MEALS, ...EXTRA_MEALS.filter((m) => entries.some((e) => e.slot === m))];
 
@@ -217,7 +211,7 @@ export default function Today() {
 
           {/* Quick add */}
           <View style={s.quick}>
-            <QuickBtn icon="camera" label="Snap meal" bg={colors.accent} onPress={() => add('/photo')} />
+            <QuickBtn icon="camera" label="Snap meal" bg={colors.accent} onPress={snap} />
             <QuickBtn icon="barcode-outline" label="Scan" bg={colors.card} fg={colors.ink} iconColor={colors.accent} onPress={() => add('/scan')} />
             <QuickBtn icon="search" label="Search" bg={colors.card} fg={colors.ink} iconColor={colors.accent} onPress={() => add('/add')} />
           </View>
@@ -231,7 +225,7 @@ export default function Today() {
               <View key={slot} style={s.meal}>
                 <View style={s.mealHead}>
                   <View style={[s.mealIcon, { backgroundColor: SLOT_COLOR[slot].bg }]}>
-                    <Ionicons name={MEAL_ICON[slot]} size={20} color={SLOT_COLOR[slot].fg} />
+                    <Ionicons name={SLOT_ICON[slot]} size={20} color={SLOT_COLOR[slot].fg} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.mealName}>{cap(slot)}</Text>

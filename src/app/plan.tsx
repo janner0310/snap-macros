@@ -4,11 +4,27 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getProfile, listWeighIns, saveGoals, saveProfile, saveWeighIn } from '@/db';
-import { r0, weeksFromNow, ymd } from '@/lib/dates';
-import { ACTIVITIES, checkProfile, makePlan, PACES, type Activity, type GoalType, type Profile, type Sex } from '@/lib/plan';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { endOfMonthAfter, monthsBetween, monthYear, r0, r1, weeksFromNow, ymd } from '@/lib/dates';
+import { ACTIVITIES, checkProfile, makePlan, maxPace, PACES, paceForDate, type Activity, type GoalType, type Profile, type Sex } from '@/lib/plan';
 import { colors } from '@/theme';
 
-type Form = { sex: Sex; age: string; height: string; weight: string; activity: Activity; goal: GoalType; goalWeight: string; pace: number };
+type Form = {
+  sex: Sex;
+  age: string;
+  height: string;
+  weight: string;
+  activity: Activity;
+  goal: GoalType;
+  goalWeight: string;
+  pace: number;
+  /** Reach the goal by a chosen month instead of at a chosen pace. */
+  byDate: boolean;
+  /** The target month, counted from this month (1 = next month). */
+  months: number;
+};
+
+const MAX_MONTHS = 60;
 
 const num = (v: string) => {
   const x = parseFloat(v.replace(',', '.'));
@@ -17,7 +33,7 @@ const num = (v: string) => {
 
 export default function PlanSetup() {
   const db = useSQLiteContext();
-  const [f, setF] = useState<Form>({ sex: 'male', age: '', height: '', weight: '', activity: 'moderate', goal: 'lose', goalWeight: '', pace: 0.5 });
+  const [f, setF] = useState<Form>({ sex: 'male', age: '', height: '', weight: '', activity: 'moderate', goal: 'lose', goalWeight: '', pace: 0.5, byDate: false, months: 6 });
   const [tried, setTried] = useState(false);
   // Weight already on record when the screen opened; only a changed weight is logged as a new weigh-in.
   const [recorded, setRecorded] = useState<string | null>(null);
@@ -37,6 +53,8 @@ export default function PlanSetup() {
           goal: p.goal,
           goalWeight: p.goal === 'maintain' ? '' : String(p.goalWeightKg),
           pace: p.paceKgPerWeek || 0.5,
+          byDate: !!p.targetDate,
+          months: p.targetDate ? Math.min(MAX_MONTHS, Math.max(1, monthsBetween(ymd(new Date()), p.targetDate))) : 6,
         });
       } else if (latest) setF((x) => ({ ...x, weight: String(latest) }));
     })();
@@ -46,7 +64,11 @@ export default function PlanSetup() {
   const pickGoal = (g: GoalType) =>
     setF((x) => ({ ...x, goal: g, pace: g === 'maintain' ? 0 : PACES[g].some((p) => p.kg === x.pace) ? x.pace : 0.25 }));
 
+  const today = ymd(new Date());
+  const targetDate = endOfMonthAfter(today, f.months);
   const weightKg = num(f.weight);
+  const useDate = f.byDate && f.goal !== 'maintain';
+  const target = useDate && num(f.goalWeight) > 0 ? paceForDate(f.goal, weightKg, num(f.goalWeight), targetDate, today) : null;
   const profile: Profile = {
     sex: f.sex,
     age: Math.round(num(f.age)),
@@ -55,7 +77,8 @@ export default function PlanSetup() {
     activity: f.activity,
     goal: f.goal,
     goalWeightKg: f.goal === 'maintain' ? weightKg : num(f.goalWeight),
-    paceKgPerWeek: f.goal === 'maintain' ? 0 : f.pace,
+    paceKgPerWeek: f.goal === 'maintain' ? 0 : useDate ? (target?.pace ?? maxPace(f.goal, weightKg)) : f.pace,
+    ...(useDate ? { targetDate } : {}),
   };
   const problems = checkProfile(profile);
   const plan = problems.length === 0 ? makePlan(profile) : null;
@@ -116,12 +139,63 @@ export default function PlanSetup() {
             <Field label="Goal weight" unit="kg" value={f.goalWeight} onChange={(v) => set('goalWeight', v)} decimal />
           </View>
           <Text style={s.label}>Pace</Text>
-          {PACES[f.goal].map((p) => (
-            <Pressable key={p.kg} style={[s.option, f.pace === p.kg && s.optionOn]} onPress={() => set('pace', p.kg)}>
-              <View style={[s.radio, f.pace === p.kg && s.radioOn]} />
-              <Text style={s.optionTitle}>{p.label}</Text>
-            </Pressable>
-          ))}
+          {PACES[f.goal].map((p) => {
+            const on = !f.byDate && f.pace === p.kg;
+            return (
+              <Pressable key={p.kg} style={[s.option, on && s.optionOn]} onPress={() => setF((x) => ({ ...x, pace: p.kg, byDate: false }))}>
+                <View style={[s.radio, on && s.radioOn]} />
+                <Text style={s.optionTitle}>{p.label}</Text>
+              </Pressable>
+            );
+          })}
+          <Pressable style={[s.option, f.byDate && s.optionOn]} onPress={() => set('byDate', true)}>
+            <View style={[s.radio, f.byDate && s.radioOn]} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.optionTitle}>By a date I choose</Text>
+              <Text style={s.optionDetail}>e.g. reach your goal by June</Text>
+            </View>
+          </Pressable>
+
+          {f.byDate && (
+            <View style={s.dateCard}>
+              <Text style={s.dateLabel}>Reach {num(f.goalWeight) > 0 ? `${r1(num(f.goalWeight))} kg` : 'my goal'} by</Text>
+              <View style={s.stepper}>
+                <Pressable
+                  style={[s.step, f.months <= 1 && { opacity: 0.3 }]}
+                  disabled={f.months <= 1}
+                  onPress={() => set('months', f.months - 1)}
+                  hitSlop={8}
+                  accessibilityLabel="Earlier month"
+                >
+                  <Ionicons name="chevron-back" size={22} color={colors.accent} />
+                </Pressable>
+                <Text style={s.month}>{monthYear(targetDate)}</Text>
+                <Pressable
+                  style={[s.step, f.months >= MAX_MONTHS && { opacity: 0.3 }]}
+                  disabled={f.months >= MAX_MONTHS}
+                  onPress={() => set('months', f.months + 1)}
+                  hitSlop={8}
+                  accessibilityLabel="Later month"
+                >
+                  <Ionicons name="chevron-forward" size={22} color={colors.accent} />
+                </Pressable>
+              </View>
+              <View style={s.quickRow}>
+                {[3, 6, 12].map((m) => (
+                  <Pressable key={m} style={[s.quick, f.months === m && s.quickOn]} onPress={() => set('months', m)}>
+                    <Text style={[s.quickText, f.months === m && { color: colors.white }]}>{m === 12 ? '1 year' : `${m} months`}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {target && (
+                <Text style={[s.dateNote, target.capped && { color: colors.over }]}>
+                  {target.capped
+                    ? `That needs ${r1(target.required)} kg a week, faster than the safe maximum of ${target.max} kg a week for you. The plan uses ${target.max} kg a week instead. Pick a later month to arrive on time.`
+                    : `That's about ${r1(target.required)} kg a week (${Math.round(target.weeks)} weeks). A healthy, doable pace 👍`}
+                </Text>
+              )}
+            </View>
+          )}
         </>
       )}
 
@@ -138,7 +212,11 @@ export default function PlanSetup() {
             You burn about {r0(plan.maintenance).toLocaleString()} kcal a day.
             {plan.dailyChange < -5 ? ` Eating ${r0(-plan.dailyChange)} kcal less than that loses weight.` : ''}
             {plan.dailyChange > 5 ? ` Eating ${r0(plan.dailyChange)} kcal more than that builds muscle with little fat.` : ''}
-            {goalDate ? ` At this pace you reach ${profile.goalWeightKg} kg around ${goalDate}.` : ''}
+            {useDate && target && !target.capped && !plan.floored
+              ? ` You're on course to reach ${profile.goalWeightKg} kg by ${monthYear(targetDate)}.`
+              : goalDate
+                ? ` At this pace you reach ${profile.goalWeightKg} kg around ${goalDate}.`
+                : ''}
           </Text>
           {plan.floored && (
             <Text style={s.warn}>
@@ -225,6 +303,16 @@ const s = StyleSheet.create({
   radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
   optionTitle: { color: colors.ink, fontWeight: '700', fontSize: 15 },
   optionDetail: { color: colors.mute, fontSize: 13, marginTop: 1 },
+  dateCard: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.line, marginTop: 2, marginBottom: 8 },
+  dateLabel: { color: colors.mute, fontWeight: '600', textAlign: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  step: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  month: { fontSize: 22, fontWeight: '800', color: colors.ink },
+  quickRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  quick: { flex: 1, height: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  quickOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  quickText: { color: colors.ink, fontWeight: '600', fontSize: 13 },
+  dateNote: { color: colors.accent, fontSize: 14, marginTop: 12, lineHeight: 20, fontWeight: '600' },
   result: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 16, marginTop: 14, gap: 6 },
   resultLabel: { color: colors.mute, fontWeight: '600' },
   resultKcal: { color: colors.ink, fontSize: 30, fontWeight: '800' },

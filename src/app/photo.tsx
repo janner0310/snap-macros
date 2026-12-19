@@ -24,7 +24,7 @@ import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
 import { recognizeFood, recognizerAvailable, warmUpRecognizer } from '@/lib/foodRecognizer';
 import { guessToItem, type Guess } from '@/lib/guess';
 import { deletePhoto, readPhotoBase64, storePendingPhoto, toJpegBase64 } from '@/lib/photos';
-import { cap, colors, SLOTS, type Slot } from '@/theme';
+import { cap, colors, SLOT_COLOR, SLOT_ICON, SLOTS, type Slot } from '@/theme';
 
 type Item = {
   name: string;
@@ -93,7 +93,7 @@ const EXTRAS: Omit<Item, 'g'>[] = [
 
 export default function PhotoScreen() {
   const db = useSQLiteContext();
-  const params = useLocalSearchParams<{ date?: string; slot?: string; pendingId?: string }>();
+  const params = useLocalSearchParams<{ date?: string; slot?: string; pendingId?: string; camera?: string }>();
   const [date, setDate] = useState(params.date ?? ymd(new Date()));
   const [slot, setSlot] = useState<Slot>(SLOTS.includes(params.slot as Slot) ? (params.slot as Slot) : defaultSlot());
   const [state, setState] = useState<State>({ kind: params.pendingId ? 'loading' : 'choose' });
@@ -102,6 +102,7 @@ export default function PhotoScreen() {
   const [extra, setExtra] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '' });
   const [saving, setSaving] = useState(false);
   const [onDevice, setOnDevice] = useState(false);
+  const [more, setMore] = useState(false); // 'Missing something?' section open
   const photo = useRef<{ base64: string | null; pendingId: string | null; fileUri: string | null; uri: string | null }>({
     base64: null,
     pendingId: null,
@@ -210,6 +211,14 @@ export default function PhotoScreen() {
     }
   };
 
+  // Opened from Snap meal: go straight to the camera (once). Cancelling leaves the choose screen.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (params.camera !== '1' || params.pendingId || autoOpened.current) return;
+    autoOpened.current = true;
+    pick(true);
+  }, [params.camera, params.pendingId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const queue = async () => {
     const b64 = photo.current.base64;
     if (!b64) return;
@@ -230,7 +239,7 @@ export default function PhotoScreen() {
     setExtra({ name: '', kcal: '', protein: '', carbs: '', fat: '' });
   };
 
-  const save = async () => {
+  const save = async (target: Slot) => {
     if (state.kind !== 'review' || !state.items.length || saving) return;
     setSaving(true);
     try {
@@ -241,7 +250,7 @@ export default function PhotoScreen() {
           id: newId(),
           date,
           ts: ts + i,
-          slot,
+          slot: target,
           name: it.name.trim() || 'Item',
           grams: it.g0 ? num(it.g) : 0,
           kcal: r1(it.kcal * f),
@@ -386,14 +395,6 @@ export default function PhotoScreen() {
         {state.kind === 'review' && t && (
           <View>
             <TextInput style={[s.input, s.titleInput]} value={state.title} onChangeText={(v) => setState({ ...state, title: v })} accessibilityLabel="Meal name" />
-            <View style={s.chips}>
-              {SLOTS.map((x) => (
-                <Pressable key={x} style={[s.chip, slot === x && s.chipOn]} onPress={() => setSlot(x)}>
-                  <Text style={[s.chipText, slot === x && { color: colors.white }]}>{cap(x)}</Text>
-                </Pressable>
-              ))}
-            </View>
-
             {state.items.length === 0 && <Text style={s.hint}>No items yet. Add one below.</Text>}
             {state.items.map((it, i) => {
               const f = scale(it);
@@ -426,6 +427,45 @@ export default function PhotoScreen() {
               </View>
             ) : null}
 
+            <View style={s.total}>
+              <Text style={s.totalBig}>{r0(t.kcal)} kcal</Text>
+              <Macros style={s.totalMacros} protein={t.protein} carbs={t.carbs} fat={t.fat} />
+              {!!extrasText(t) && <Text style={s.totalExtras}>{extrasText(t)}</Text>}
+            </View>
+
+            <Text style={s.addTo}>{saving ? 'Adding…' : 'Add to'}</Text>
+            <View style={s.meals}>
+              {SLOTS.map((x) => {
+                const main = x !== 'drink' && x !== 'supplement';
+                const on = x === slot;
+                const c = SLOT_COLOR[x];
+                return (
+                  <Pressable
+                    key={x}
+                    disabled={!state.items.length || saving}
+                    onPress={() => save(x)}
+                    accessibilityLabel={`Add to ${x}`}
+                    style={({ pressed }) => [
+                      main ? s.mealBtn : s.mealBtnSmall,
+                      { backgroundColor: on ? c.fg : c.bg },
+                      (!state.items.length || saving) && { opacity: 0.4 },
+                      pressed && { transform: [{ scale: 0.96 }] },
+                    ]}
+                  >
+                    <Ionicons name={SLOT_ICON[x]} size={main ? 24 : 18} color={on ? colors.white : c.fg} />
+                    <Text style={[main ? s.mealText : s.mealTextSmall, { color: on ? colors.white : colors.ink }]}>{cap(x)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={s.hint}>AI estimates can be off by 20–30%, mostly on portion size and hidden oil or sauce. Adjust the grams above if needed.</Text>
+
+            <Pressable style={s.moreHead} onPress={() => setMore(!more)}>
+              <Text style={s.moreText}>Missing something? Add oil, sauce or another item</Text>
+              <Ionicons name={more ? 'chevron-up' : 'chevron-down'} size={18} color={colors.mute} />
+            </Pressable>
+            {more && (
+            <>
             <View style={s.chips}>
               {EXTRAS.map((x) => (
                 <Pressable key={x.name} style={s.chip} onPress={() => addItem({ ...x, g: String(x.g0) })}>
@@ -452,16 +492,8 @@ export default function PhotoScreen() {
                 <Text style={[s.btnText, { color: colors.ink }]}>Add</Text>
               </Pressable>
             </View>
-
-            <View style={s.total}>
-              <Text style={s.totalBig}>{r0(t.kcal)} kcal</Text>
-              <Macros style={s.totalMacros} protein={t.protein} carbs={t.carbs} fat={t.fat} />
-              {!!extrasText(t) && <Text style={s.totalExtras}>{extrasText(t)}</Text>}
-            </View>
-            <Pressable style={[s.btn, (!state.items.length || saving) && { opacity: 0.4 }]} disabled={!state.items.length || saving} onPress={save}>
-              <Text style={s.btnText}>{saving ? 'Saving…' : `Save to ${slot}`}</Text>
-            </Pressable>
-            <Text style={s.hint}>AI estimates can be off by 20–30%, mostly on portion size and hidden oil or sauce. Adjust the grams if needed.</Text>
+            </>
+            )}
           </View>
         )}
       </ScrollView>
@@ -507,6 +539,14 @@ const s = StyleSheet.create({
   totalBig: { fontSize: 30, fontWeight: '800', color: colors.ink },
   totalMacros: { fontSize: 15, color: colors.ink, fontWeight: '600' },
   totalExtras: { fontSize: 13, color: colors.mute, marginTop: 4 },
+  addTo: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 16, marginBottom: 8 },
+  meals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  mealBtn: { flexBasis: '47%', flexGrow: 1, height: 64, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  mealText: { fontSize: 16, fontWeight: '700' },
+  mealBtnSmall: { flexBasis: '47%', flexGrow: 1, height: 44, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  mealTextSmall: { fontSize: 14, fontWeight: '600' },
+  moreHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
+  moreText: { flex: 1, color: colors.ink, fontWeight: '600' },
   btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12, alignSelf: 'stretch', paddingHorizontal: 20 },
   btnSec: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },

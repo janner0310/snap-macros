@@ -43,6 +43,24 @@ export const r0 = (n: number) => Math.round(n);
 export const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Month and year a number of weeks from now, e.g. "Apr 2027". */
+/** Last day of the month that is `months` after the given date's month, as YYYY-MM-DD. */
+export const endOfMonthAfter = (from: string, months: number) => {
+  const [y, m] = from.split('-').map(Number);
+  const d = new Date(y, m - 1 + months + 1, 0); // day 0 of the next month = last day of this one
+  return ymd(d);
+};
+
+/** "June 2027" for a YYYY-MM-DD date. */
+export const monthYear = (date: string, month: 'short' | 'long' = 'long') =>
+  fromYmd(date).toLocaleDateString(undefined, { month, year: 'numeric' });
+
+/** Whole months from one date's month to another's. */
+export const monthsBetween = (from: string, to: string) => {
+  const [y1, m1] = from.split('-').map(Number);
+  const [y2, m2] = to.split('-').map(Number);
+  return (y2 - y1) * 12 + (m2 - m1);
+};
+
 export const weeksFromNow = (
   weeks: number,
   month: "short" | "long" = "short",

@@ -1,3 +1,6 @@
+import type Ionicons from '@expo/vector-icons/Ionicons';
+import type { ComponentProps } from 'react';
+
 // Calm light palette: soft off-white background, white cards, one muted green
 // accent. Warm red is kept for going over a goal or errors only. Soft tints give
 // each macro and meal its own gentle color.
@@ -35,6 +38,15 @@ export const SLOT_COLOR: Record<Slot, { fg: string; bg: string }> = {
   dinner: { fg: '#5B5FA8', bg: '#ECEDF8' },
   drink: { fg: '#3F7CAC', bg: '#E9F1F8' },
   supplement: { fg: '#8E6BAA', bg: '#F2EDF7' },
+};
+
+export const SLOT_ICON: Record<Slot, ComponentProps<typeof Ionicons>['name']> = {
+  breakfast: 'sunny',
+  lunch: 'partly-sunny',
+  snack: 'nutrition',
+  dinner: 'moon',
+  drink: 'water',
+  supplement: 'flask',
 };
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
