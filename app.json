@@ -25,7 +25,14 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to use your camera to scan food barcodes.",
+          "recordAudioAndroid": false
+        }
+      ]
     ]
   }
 }

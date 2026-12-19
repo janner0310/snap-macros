@@ -12,13 +12,28 @@ export type Entry = {
   protein: number;
   carbs: number;
   fat: number;
-  source: string; // 'database' | 'manual' | later 'barcode' | 'photo'
+  source: string; // 'database' | 'manual' | 'barcode' | later 'photo'
 };
 
 export type Goals = { kcal: number; protein: number; carbs: number; fat: number };
 export const DEFAULT_GOALS: Goals = { kcal: 2400, protein: 160, carbs: 260, fat: 75 };
 
-const DB_VERSION = 1;
+/** A packaged product, saved locally so repeat scans work offline. Nutrition is per 100 g. */
+export type Product = {
+  barcode: string;
+  name: string;
+  brand: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  serving: number | null; // grams in one serving, if known
+  servingLabel: string;
+  source: 'openfoodfacts' | 'manual';
+  fetchedAt: number;
+};
+
+const DB_VERSION = 2;
 
 export async function migrate(db: SQLiteDatabase) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -45,7 +60,37 @@ export async function migrate(db: SQLiteDatabase) {
     `);
     v = 1;
   }
+  if (v === 1) {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS products (
+        barcode TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        brand TEXT NOT NULL,
+        kcal REAL NOT NULL,
+        protein REAL NOT NULL,
+        carbs REAL NOT NULL,
+        fat REAL NOT NULL,
+        serving REAL,
+        servingLabel TEXT NOT NULL,
+        source TEXT NOT NULL,
+        fetchedAt INTEGER NOT NULL
+      );
+    `);
+    v = 2;
+  }
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
+}
+
+export function getCachedProduct(db: SQLiteDatabase, barcode: string) {
+  return db.getFirstAsync<Product>('SELECT * FROM products WHERE barcode = ?', [barcode]);
+}
+
+export async function saveProduct(db: SQLiteDatabase, p: Product) {
+  await db.runAsync(
+    `INSERT OR REPLACE INTO products (barcode, name, brand, kcal, protein, carbs, fat, serving, servingLabel, source, fetchedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [p.barcode, p.name, p.brand, p.kcal, p.protein, p.carbs, p.fat, p.serving, p.servingLabel, p.source, p.fetchedAt],
+  );
 }
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
