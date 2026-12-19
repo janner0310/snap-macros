@@ -5,7 +5,7 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 
-config.resolver.assetExts.push('wasm');
+config.resolver.assetExts.push('wasm', 'tflite'); // wasm: expo-sqlite on web; tflite: on-device food model
 
 config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
   res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');

@@ -40,7 +40,8 @@
           "photosPermission": "Allow $(PRODUCT_NAME) to open meal photos from your library.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "react-native-fast-tflite"
     ]
   }
 }
