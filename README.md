@@ -4,7 +4,7 @@ An offline-first nutrition tracker for gym goers, built with Expo (React Native)
 
 ## Features so far
 - **Today:** calories and protein/carb/fat progress against your goals, with entries grouped by meal
-- **Add food:** search a built-in offline food database (no internet needed), pick grams or servings, add foods by hand, and log recent foods again with one tap
+- **Add food:** search a built-in offline food database (no internet needed) of about 125 foods, including Filipino dishes (adobo, sinigang, silog plates, pancit), merienda and street food, drinks, and McDonald's Philippines items with their published values. Search works in English or Filipino (kanin, manok, itlog), pick grams or servings, add foods by hand, and log recent foods again with one tap
 - **History:** daily totals, plus your 7-day average calories and protein
 - **Barcode scanner:** scan packaged food to get its nutrition from Open Food Facts. Scanned products are saved on the phone, so they work offline next time.
 - **Photo recognition:** take or pick a meal photo (or type what you ate) and AI estimates each item's grams and macros. You review and adjust before saving. Without a Gemini key, or when you're offline, the phone recognizes the dish itself (Google's on-device AIY food model, about 2,000 dishes) and suggests a typical portion. This needs a development build, not Expo Go.

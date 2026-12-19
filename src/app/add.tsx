@@ -153,7 +153,7 @@ export default function AddFood() {
         </View>
       )}
 
-      <TextInput style={s.search} placeholder="Search foods (works offline)" value={q} onChangeText={setQ} clearButtonMode="while-editing" autoCorrect={false} />
+      <TextInput style={s.search} placeholder="Search foods, e.g. adobo, kanin, Big Mac" value={q} onChangeText={setQ} clearButtonMode="while-editing" autoCorrect={false} />
     </View>
   );
 
@@ -167,7 +167,7 @@ export default function AddFood() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         ListEmptyComponent={<Text style={s.hint}>No match. Try another word, or add it by hand.</Text>}
-        ListFooterComponent={<Text style={[s.hint, { marginTop: 12 }]}>Values are approximate averages per typical serving.</Text>}
+        ListFooterComponent={<Text style={[s.hint, { marginTop: 12 }]}>Values are typical averages; home and restaurant portions vary. McDonald&apos;s items use McDonald&apos;s Philippines&apos; published values. Search in English or Filipino, e.g. kanin, manok, itlog.</Text>}
         renderItem={({ item }) => (
           <Pressable
             style={[s.food, picked?.name === item.name && { backgroundColor: colors.card }]}
