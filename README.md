@@ -56,4 +56,7 @@ No key goes in `.env.local` for this: the client secret stays in Supabase.
 ```
 npx tsc --noEmit
 npx expo lint
+npm test
 ```
+
+`npm test` runs the automatic checks in `tests/` (food data, diet-plan math, coach summary, saved meals and more). It needs Node 22.15 or newer.

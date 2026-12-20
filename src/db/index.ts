@@ -403,11 +403,12 @@ export async function clearSyncState(db: SQLiteDatabase) {
 
 // --- Summaries for the Progress screen and Today header ---
 
-/** Per-day totals between two dates (inclusive), oldest first. */
+/** Per-day totals between two dates (inclusive), oldest first. Supplement calories count,
+ *  but a day with only supplements isn't a logged day. */
 export function totalsBetween(db: SQLiteDatabase, from: string, to: string) {
   return db.getAllAsync<DayTotal>(
-    `SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, COUNT(*) AS n
-     FROM entries WHERE deleted = 0 AND date BETWEEN ? AND ? GROUP BY date ORDER BY date`,
+    `SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, SUM(slot != 'supplement') AS n
+     FROM entries WHERE deleted = 0 AND date BETWEEN ? AND ? GROUP BY date HAVING n > 0 ORDER BY date`,
     [from, to],
   );
 }
@@ -418,16 +419,17 @@ export type TopFood = { name: string; times: number; kcal: number; protein: numb
 export function topFoods(db: SQLiteDatabase, from: string, to: string, limit = 5) {
   return db.getAllAsync<TopFood>(
     `SELECT MIN(name) AS name, COUNT(*) AS times, SUM(kcal) AS kcal, SUM(protein) AS protein
-     FROM entries WHERE deleted = 0 AND date BETWEEN ? AND ?
+     FROM entries WHERE deleted = 0 AND slot != 'supplement' AND date BETWEEN ? AND ?
      GROUP BY lower(name) ORDER BY times DESC, kcal DESC LIMIT ?`,
     [from, to, limit],
   );
 }
 
 /** Dates with at least one entry, newest first (for streaks and the week strip). */
+/** Days with food logged (a supplement alone doesn't count), newest first. */
 export async function loggedDates(db: SQLiteDatabase, limit = 400) {
   const rows = await db.getAllAsync<{ date: string }>(
-    'SELECT DISTINCT date FROM entries WHERE deleted = 0 ORDER BY date DESC LIMIT ?',
+    "SELECT DISTINCT date FROM entries WHERE deleted = 0 AND slot != 'supplement' ORDER BY date DESC LIMIT ?",
     [limit],
   );
   return rows.map((r) => r.date);

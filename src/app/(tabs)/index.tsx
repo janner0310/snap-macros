@@ -97,14 +97,16 @@ export default function Today() {
     }),
     { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0 },
   );
-  // Entries logged before fiber/sugar/sodium were tracked (or photo guesses without them) aren't counted.
-  const unknownExtras = entries.filter((e) => e.fiber == null && e.sodium == null).length;
+  // Supplements ticked off the checklist are entries too, but they aren't food.
+  const foodEntries = entries.filter((e) => e.slot !== 'supplement');
+  // Foods logged before fiber/sugar/sodium were tracked (or photo guesses without them) aren't counted.
+  const unknownExtras = foodEntries.filter((e) => e.fiber == null && e.sodium == null).length;
   const left = goals.kcal - t.kcal;
   const isToday = date === today;
   const loggedSet = new Set(logged);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart(date), i));
   const streakDays = streak(logged, today);
-  const coach = coachLine(t, goals, entries.length, isToday, new Date().getHours());
+  const coach = coachLine(t, goals, foodEntries.length, isToday, new Date().getHours());
   const fGoal = fiberGoal(goals.kcal);
   const dateTitle = fromYmd(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
@@ -440,7 +442,7 @@ export default function Today() {
             ))}
           </View>
 
-          {!entries.length && (
+          {!foodEntries.length && (
             <View style={s.empty}>
               <Text style={s.emptyEmoji}>{isToday ? '🍽️' : '📅'}</Text>
               <Text style={s.hint}>{isToday ? 'Snap a photo, scan a barcode, or search to log your first food today.' : 'Nothing was logged on this day.'}</Text>
