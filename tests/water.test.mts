@@ -53,7 +53,14 @@ ok(todays.filter((p) => p.kind === 'water').length === 2, 'two water reminders l
 ok(plan.length <= 60 && plan.length === new Set(plan.map((p) => p.id)).size, 'unique ids, within the limit');
 ok(plan.every((p, i) => i === 0 || plan[i - 1].at <= p.at) && plan.every((p) => p.at > now), 'sorted and in the future');
 ok(plan.filter((p) => p.kind === 'weighIn').length === 1 && plan.find((p) => p.kind === 'weighIn')!.at === at('2026-12-21', 7), 'weigh-in only on Monday');
-ok(Math.max(...plan.map((p) => p.at)) < at(addDays(today, 7), 0), 'only the next 7 days');
+ok(Math.max(...plan.filter((p) => p.kind !== 'comeback').map((p) => p.at)) < at(addDays(today, 7), 0), 'daily reminders only for the next 7 days');
+const back = plan.filter((p) => p.kind === 'comeback');
+ok(back.length === 5 && back.map((p) => p.id.slice(-10)).join() === [7, 10, 14, 21, 30].map((d) => addDays(today, d)).join(), 'come-back nudges on days 7, 10, 14, 21 and 30');
+ok(back.every((p) => new Date(p.at).getHours() === 12 && new Date(p.at).getMinutes() === 30 && p.url === '/'), 'nudges at lunch time, open Today');
+ok(back[0].title.includes('Ana') && new Set(back.map((p) => p.title)).size === 5, 'nudges use the name and vary');
+const busy = planReminders({ ...allOn, water: [{ h: 9, m: 0 }, { h: 11, m: 0 }, { h: 13, m: 0 }, { h: 15, m: 0 }, { h: 17, m: 0 }] }, { ...ctx(), now: at(today, 6) });
+ok(busy.length <= 60 && busy.filter((p) => p.kind === 'comeback').length === 5, 'nudges kept even when the week is full (iOS limit)');
+ok(planReminders({ ...DEFAULT_REMINDERS, on: { ...DEFAULT_REMINDERS.on, water: true } }, ctx()).filter((p) => p.kind === 'comeback').length === 5, 'any reminder on brings the nudges');
 ok(plan.filter((p) => p.kind === 'lunch').length === 7, 'lunch every day');
 
 const logged = planReminders(allOn, ctx({ meals: ['lunch'] })).filter((p) => p.id.endsWith(today));

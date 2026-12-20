@@ -172,3 +172,14 @@ end;
 $$;
 revoke all on function public.ai_take(integer) from public, anon;
 grant execute on function public.ai_take(integer) to authenticated;
+
+-- Gives back one of today's AI requests when Gemini didn't answer (timeout, error, busy).
+-- Only the "ai" Edge Function's server key can call it, so users can't reset their own count.
+create or replace function public.ai_refund(p_user uuid)
+returns void language sql security definer set search_path = ''
+as $$
+  update public.ai_usage set count = greatest(count - 1, 0)
+  where user_id = p_user and day = current_date;
+$$;
+revoke all on function public.ai_refund(uuid) from public, anon, authenticated;
+grant execute on function public.ai_refund(uuid) to service_role;

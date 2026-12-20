@@ -2,7 +2,8 @@
 //
 // The Gemini API key lives here as a server secret (GEMINI_API_KEY), never in the app.
 // Only signed-in users can call it, each up to AI_DAILY_LIMIT requests a day (counted by
-// public.ai_take in supabase/schema.sql), and only the two request shapes the app sends
+// public.ai_take in supabase/schema.sql; requests Gemini fails to answer are given back
+// with public.ai_refund), and only the two request shapes the app sends
 // (a food photo/description, or a coach chat) are passed on, within size limits.
 //
 // Deploy: Supabase Dashboard -> Edge Functions -> Deploy a new function -> Via Editor,
@@ -87,6 +88,46 @@ function publicKey(env: Env) {
   return env('SUPABASE_ANON_KEY') ?? '';
 }
 
+/** Headers for the server's own key (bypasses RLS; used only to give back a failed request). */
+function serverHeaders(env: Env): Record<string, string> | null {
+  try {
+    const keys = JSON.parse(env('SUPABASE_SECRET_KEYS') ?? '');
+    if (keys?.default) return { apikey: String(keys.default) };
+  } catch {
+    // older projects: fall through to the legacy service_role key
+  }
+  const legacy = env('SUPABASE_SERVICE_ROLE_KEY');
+  return legacy ? { apikey: legacy, Authorization: `Bearer ${legacy}` } : null;
+}
+
+/** The user id inside a verified login token (Supabase checked the token before this runs). */
+export function userIdFrom(auth: string): string | null {
+  try {
+    const part = auth.replace(/^Bearer /, '').split('.')[1] ?? '';
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
+    const sub = JSON.parse(json)?.sub;
+    return typeof sub === 'string' && /^[0-9a-f-]{36}$/i.test(sub) ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Give back today's request when Gemini didn't answer, so failures don't use up the daily limit. Best effort. */
+async function refund(env: Env, auth: string, fetchFn: typeof fetch) {
+  const headers = serverHeaders(env);
+  const user = userIdFrom(auth);
+  if (!headers || !user) return;
+  try {
+    await fetchFn(`${env('SUPABASE_URL')}/rest/v1/rpc/ai_refund`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_user: user }),
+    });
+  } catch {
+    // the request still counts; nothing else to do
+  }
+}
+
 export async function handle(req: Request, env: Env, fetchFn: typeof fetch = fetch): Promise<Response> {
   if (req.method === 'OPTIONS') return reply(200, { ok: true });
   if (req.method !== 'POST') return reply(405, { error: 'method' });
@@ -138,16 +179,24 @@ export async function handle(req: Request, env: Env, fetchFn: typeof fetch = fet
       signal: AbortSignal.timeout(60_000),
     });
   } catch {
+    await refund(env, auth, fetchFn);
     return reply(502, { error: 'upstream' });
   }
-  if (res.status === 429) return reply(429, { error: 'rate_limited' });
+  if (res.status === 429) {
+    await refund(env, auth, fetchFn);
+    return reply(429, { error: 'rate_limited' });
+  }
   let json: any;
   try {
     json = await res.json();
   } catch {
+    await refund(env, auth, fetchFn);
     return reply(502, { error: 'upstream' });
   }
-  if (!res.ok) return reply(502, { error: 'failed', message: String(json?.error?.message ?? res.status).slice(0, 200) });
+  if (!res.ok) {
+    await refund(env, auth, fetchFn);
+    return reply(502, { error: 'failed', message: String(json?.error?.message ?? res.status).slice(0, 200) });
+  }
   return reply(200, json);
 }
 

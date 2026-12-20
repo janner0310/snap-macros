@@ -14,6 +14,7 @@ An offline-first nutrition tracker for gym goers, built with Expo (React Native)
 - **Training and rest days:** pick the weekdays you train (Settings) and, if you like, eat 5 to 15% more on those days. The extra goes to carbs, rest days come down a little so the week still matches your plan, and protein and fat stay the same. Today shows a Training or Rest day chip; tap it to switch that day.
 - **Body:** waist, chest, arms, thighs, hips, neck and body fat with how each has changed (synced), plus private front, side and back progress photos with a then-and-now view. Photos stay on the phone and are never uploaded.
 - **Settings and dark mode:** one Settings screen (gear on Account) for theme (Auto, Light or Dark), units, training days, habits, and a CSV export of the whole food log for Excel or Sheets.
+- **Reminders keep working:** besides the next 7 days of reminders, a few gentle "come back" nudges go out on days 7, 10, 14, 21 and 30, only if the app hasn't been opened since.
 - **Account:** Google or email sign-in. Email has a Sign in / Create account switch, show password, confirm password (8+ characters), Forgot password (a reset link that opens the app), Resend confirmation email and plain-language errors. Signed in, you can change your password or delete your account and its cloud backup (needs supabase/schema.sql run again; your log stays on the phone).
 - **Shared phones:** when you sign out you can keep your log on the phone or remove it. If a different account signs in on a phone that still holds someone else's log, nothing uploads until you choose: start fresh, or add it to your account.
 - **History:** daily totals, plus your 7-day average calories and protein
@@ -58,6 +59,15 @@ The Account tab has a **Continue with Google** button. It stays switched off (an
 5. Google sign-in uses `expo-web-browser`, so it needs a development build made after this feature was added.
 
 No key goes in `.env.local` for this: the client secret stays in Supabase.
+
+## Updates without a new build
+Builds made from this version on check for over-the-air updates when they open (EAS Update) and use them the next time they start. Only JavaScript changes (screens, text, logic) can be sent this way; adding a library with native code, or changing app.json plugins or icons, still needs a new build. The runtime version is a fingerprint of the native code, so an update only reaches builds it can run on.
+
+To send the current code to everyone on the preview APK:
+```
+npx eas-cli@latest update --channel preview --environment preview --message "What changed"
+```
+Use `--channel production --environment production` for the Play Store build. `--environment` brings in the Supabase settings from Expo's environment variables.
 
 ## Check the code
 ```

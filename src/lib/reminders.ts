@@ -2,6 +2,8 @@
 // The app schedules one-off reminders for the next 7 days and rebuilds them whenever
 // it opens or something is logged, so today's reminder can be skipped once that meal
 // is logged, the water goal is reached or the supplements are ticked off.
+// After those 7 days come a few "come back" nudges (days 7, 10, 14, 21, 30): they only
+// ever fire if the app isn't opened, since opening it plans everything again.
 import { addDays, fromYmd } from '@/lib/dates';
 import type { Units } from '@/lib/units';
 import { showWater } from '@/lib/water';
@@ -106,7 +108,24 @@ export type ReminderContext = {
   supplementNames: string[];
 };
 
-export type Planned = { id: string; kind: ReminderKind; at: number; title: string; body: string; url: string };
+export type Planned = { id: string; kind: ReminderKind | 'comeback'; at: number; title: string; body: string; url: string };
+
+/** Days from today for the nudges sent only when the app hasn't been opened since. */
+export const COMEBACK_DAYS = [7, 10, 14, 21, 30];
+
+function comebackText(i: number, name: string): { title: string; body: string } {
+  const hi = name ? `, ${name}` : '';
+  return pick(
+    [
+      { title: `Still with us${hi}? 💪`, body: 'Your goals are waiting. Log one meal today to get back on track.' },
+      { title: 'Quick check-in 🍽️', body: 'No pressure: snapping just one meal today keeps your progress going.' },
+      { title: `We miss you${hi} 👋`, body: 'A fresh start takes a few seconds. Open Snap Macros and log your next meal.' },
+      { title: 'Back at it? 🔁', body: 'Every logged day counts. Pick up where you left off.' },
+      { title: `Your plan is still here${hi} 📋`, body: 'Log today and see how much protein you need.' },
+    ],
+    i,
+  );
+}
 
 const pick = <T,>(list: T[], i: number) => list[((i % list.length) + list.length) % list.length];
 
@@ -193,5 +212,16 @@ export function planReminders(p: ReminderPrefs, ctx: ReminderContext, days = DAY
     if (p.on.supplements && t.supplements > 0 && !(isToday && t.supplementsTaken >= t.supplements)) push('supplements', p.supplements);
     if (p.on.weighIn && base.getDay() === p.weighInDay && !(isToday && t.weighedIn)) push('weighIn', p.weighIn);
   }
-  return out.sort((a, b) => a.at - b.at).slice(0, 60); // iOS keeps at most 64
+  // Nudges for when the app goes unopened, at the person's lunch time.
+  const comeback: Planned[] = [];
+  if (anyOn(p)) {
+    COMEBACK_DAYS.forEach((d, i) => {
+      const date = addDays(t.date, d);
+      const base = fromYmd(date);
+      const when = new Date(base.getFullYear(), base.getMonth(), base.getDate(), p.lunch.h, p.lunch.m).getTime();
+      if (when > ctx.now + 30_000) comeback.push({ id: `sm-comeback-${date}`, kind: 'comeback', at: when, url: '/', ...comebackText(i, ctx.name) });
+    });
+  }
+  // iOS keeps at most 64 scheduled; leave room for the nudges.
+  return [...out.sort((a, b) => a.at - b.at).slice(0, 60 - comeback.length), ...comeback].sort((a, b) => a.at - b.at);
 }

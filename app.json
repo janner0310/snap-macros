@@ -56,7 +56,20 @@
           "enableRemoteNotifications": false
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#2F6B4F",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#2F6B4F"
+          }
+        }
+      ]
     ],
     "extra": {
       "router": {
@@ -67,6 +80,12 @@
       "eas": {
         "projectId": "87a0de47-8a6d-4e43-8f76-c2abceb0acba"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/87a0de47-8a6d-4e43-8f76-c2abceb0acba"
     }
   }
 }
