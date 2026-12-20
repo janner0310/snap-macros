@@ -9,7 +9,7 @@ import { addEntry, deleteEntry, getEntry, newId, updateEntry, type Entry } from 
 import { confirmDestructive } from '@/lib/confirm';
 import { r0, r1, ymd } from '@/lib/dates';
 import { DV, MICROS, pctDv, readMicros, scaleMicros, showMicro, type MicroKey, type MicroUnit } from '@/lib/micros';
-import { cap, colors, SLOT_COLOR, SLOT_ICON, SLOTS, type Slot } from '@/theme';
+import { cap, colors, SLOT_COLOR, SLOT_ICON, SLOTS, type Slot, themed } from '@/theme';
 
 const SOURCE: Record<string, string> = {
   database: 'from the food list',
@@ -224,7 +224,7 @@ export default function EntryDetails() {
       {canScale ? (
         <View style={s.card}>
           <View style={s.row}>
-            <TextInput
+            <TextInput placeholderTextColor={colors.mute}
               style={[s.input, { flex: 1, minWidth: 0 }]}
               keyboardType="decimal-pad"
               value={grams}
@@ -323,52 +323,54 @@ function MicroRow({ k, v, bold, sub }: { k: MicroKey; v: number | null; bold?: b
   return <LabelRow label={m.label} value={v == null ? null : showMicro(v, m.unit)} pct={v == null ? null : pctDv(v, m.dv)} bold={bold} sub={sub} />;
 }
 
-const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 40, backgroundColor: colors.bg, flexGrow: 1 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 20, fontWeight: '800', color: colors.ink },
-  meta: { fontSize: 13, color: colors.mute, marginTop: 2 },
-  card: { backgroundColor: colors.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.line, marginBottom: 12 },
-  kcalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  kcal: { fontSize: 34, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
-  kcalUnit: { fontSize: 15, color: colors.mute, fontWeight: '600' },
-  split: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginTop: 10, marginBottom: 6, gap: 2 },
-  mRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  mLabel: { flex: 1, marginLeft: 10, fontSize: 15, color: colors.ink },
-  mVal: { fontSize: 15, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
-  mPct: { width: 48, textAlign: 'right', fontSize: 13, color: colors.mute, fontVariant: ['tabular-nums'] },
-  small: { fontSize: 12, color: colors.mute, marginTop: 2 },
-  keyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
-  tile: { width: '48%', flexGrow: 1, backgroundColor: colors.bg, borderRadius: 12, padding: 10 },
-  tileLabel: { fontSize: 12, color: colors.mute, fontWeight: '600' },
-  tileVal: { fontSize: 17, fontWeight: '800', color: colors.ink, marginTop: 2, fontVariant: ['tabular-nums'] },
-  tileTrack: { height: 5, borderRadius: 3, backgroundColor: colors.line, marginTop: 6, overflow: 'hidden' },
-  tileFill: { height: 5, borderRadius: 3 },
-  tilePct: { fontSize: 11, color: colors.mute, marginTop: 3 },
-  allHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, marginBottom: 8 },
-  allToggle: { color: colors.accent, fontWeight: '700', fontSize: 14 },
-  lRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: colors.line },
-  lLabel: { flex: 1, fontSize: 14, color: colors.ink },
-  lVal: { fontSize: 14, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
-  lPct: { width: 46, textAlign: 'right', fontSize: 13, color: colors.mute, fontVariant: ['tabular-nums'] },
-  group: { fontSize: 13, fontWeight: '800', color: colors.accent, marginTop: 14, marginBottom: 2, textTransform: 'uppercase', letterSpacing: 0.5 },
-  note: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accentSoft, borderRadius: 12, padding: 12, marginBottom: 12 },
-  noteText: { color: colors.accent, fontWeight: '600', flex: 1 },
-  section: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 6, marginBottom: 8 },
-  body: { color: colors.mute, fontSize: 14, lineHeight: 20, marginBottom: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
-  unit: { color: colors.mute, fontSize: 16 },
-  mult: { width: 46, height: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
-  multText: { fontWeight: '700', color: colors.ink },
-  btn: { flexDirection: 'row', gap: 6, backgroundColor: colors.accent, borderRadius: 12, height: 48, alignItems: 'center', justifyContent: 'center', marginTop: 10, paddingHorizontal: 12 },
-  btnSec: { backgroundColor: colors.accentSoft },
-  btnDanger: { backgroundColor: colors.overSoft },
-  btnText: { color: colors.white, fontSize: 15, fontWeight: '700' },
-  slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
-  slot: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 38, borderRadius: 19 },
-  slotText: { fontWeight: '600', fontSize: 14 },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    page: { padding: 16, paddingBottom: 40, backgroundColor: colors.bg, flexGrow: 1 },
+    head: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+    icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+    name: { fontSize: 20, fontWeight: '800', color: colors.ink },
+    meta: { fontSize: 13, color: colors.mute, marginTop: 2 },
+    card: { backgroundColor: colors.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.line, marginBottom: 12 },
+    kcalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+    kcal: { fontSize: 34, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+    kcalUnit: { fontSize: 15, color: colors.mute, fontWeight: '600' },
+    split: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginTop: 10, marginBottom: 6, gap: 2 },
+    mRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7 },
+    dot: { width: 10, height: 10, borderRadius: 5 },
+    mLabel: { flex: 1, marginLeft: 10, fontSize: 15, color: colors.ink },
+    mVal: { fontSize: 15, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
+    mPct: { width: 48, textAlign: 'right', fontSize: 13, color: colors.mute, fontVariant: ['tabular-nums'] },
+    small: { fontSize: 12, color: colors.mute, marginTop: 2 },
+    keyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+    tile: { width: '48%', flexGrow: 1, backgroundColor: colors.bg, borderRadius: 12, padding: 10 },
+    tileLabel: { fontSize: 12, color: colors.mute, fontWeight: '600' },
+    tileVal: { fontSize: 17, fontWeight: '800', color: colors.ink, marginTop: 2, fontVariant: ['tabular-nums'] },
+    tileTrack: { height: 5, borderRadius: 3, backgroundColor: colors.line, marginTop: 6, overflow: 'hidden' },
+    tileFill: { height: 5, borderRadius: 3 },
+    tilePct: { fontSize: 11, color: colors.mute, marginTop: 3 },
+    allHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, marginBottom: 8 },
+    allToggle: { color: colors.accent, fontWeight: '700', fontSize: 14 },
+    lRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: colors.line },
+    lLabel: { flex: 1, fontSize: 14, color: colors.ink },
+    lVal: { fontSize: 14, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
+    lPct: { width: 46, textAlign: 'right', fontSize: 13, color: colors.mute, fontVariant: ['tabular-nums'] },
+    group: { fontSize: 13, fontWeight: '800', color: colors.accent, marginTop: 14, marginBottom: 2, textTransform: 'uppercase', letterSpacing: 0.5 },
+    note: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accentSoft, borderRadius: 12, padding: 12, marginBottom: 12 },
+    noteText: { color: colors.accent, fontWeight: '600', flex: 1 },
+    section: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 6, marginBottom: 8 },
+    body: { color: colors.mute, fontSize: 14, lineHeight: 20, marginBottom: 12 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    input: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
+    unit: { color: colors.mute, fontSize: 16 },
+    mult: { width: 46, height: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+    multText: { fontWeight: '700', color: colors.ink },
+    btn: { flexDirection: 'row', gap: 6, backgroundColor: colors.accent, borderRadius: 12, height: 48, alignItems: 'center', justifyContent: 'center', marginTop: 10, paddingHorizontal: 12 },
+    btnSec: { backgroundColor: colors.accentSoft },
+    btnDanger: { backgroundColor: colors.overSoft },
+    btnText: { color: colors.white, fontSize: 15, fontWeight: '700' },
+    slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+    slot: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 38, borderRadius: 19 },
+    slotText: { fontWeight: '600', fontSize: 14 },
+    actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  }),
+);

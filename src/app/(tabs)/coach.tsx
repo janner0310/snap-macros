@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { aiConfigured, aiErrorMessage, type AiError } from '@/lib/ai';
 import { askCoach } from '@/lib/coachAi';
 import { getChat, nextMsgId, setChat, type Msg } from '@/lib/coachChat';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 
 const coachError = (e: AiError, detail?: string) =>
@@ -121,7 +121,7 @@ export default function Coach() {
       />
 
       <View style={s.bar}>
-        <TextInput
+        <TextInput placeholderTextColor={colors.mute}
           style={s.input}
           placeholder="Ask your coach…"
           value={text}
@@ -144,43 +144,45 @@ export default function Coach() {
   );
 }
 
-const s = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  sub: { fontSize: 12, color: colors.mute },
-  newChat: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.accentSoft, borderRadius: 16, paddingHorizontal: 12, height: 32 },
-  newChatText: { color: colors.accent, fontWeight: '700', fontSize: 13 },
-  hello: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 20 },
-  helloEmoji: { fontSize: 40 },
-  helloTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 6 },
-  helloText: { color: colors.mute, textAlign: 'center', marginTop: 6, lineHeight: 20, paddingHorizontal: 8 },
-  warn: { color: colors.over, textAlign: 'center', marginTop: 10, fontWeight: '600' },
-  starters: { alignSelf: 'stretch', gap: 8, marginTop: 18 },
-  starter: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
-  starterText: { color: colors.ink, fontWeight: '600' },
-  bubble: { maxWidth: '86%', borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 8 },
-  mine: { alignSelf: 'flex-end', backgroundColor: colors.accent, borderBottomRightRadius: 6 },
-  theirs: { alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 6 },
-  errorBubble: { backgroundColor: colors.overSoft, borderColor: colors.overSoft },
-  bubbleText: { color: colors.ink, fontSize: 15, lineHeight: 21 },
-  thinking: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  thinkingText: { color: colors.mute },
-  bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
-  input: {
-    flex: 1,
-    minHeight: 44,
-    maxHeight: 120,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingTop: 11,
-    paddingBottom: 11,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  foot: { fontSize: 11, color: colors.mute, textAlign: 'center', paddingHorizontal: 16, paddingVertical: 6 },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
+    avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+    title: { fontSize: 22, fontWeight: '800', color: colors.ink },
+    sub: { fontSize: 12, color: colors.mute },
+    newChat: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.accentSoft, borderRadius: 16, paddingHorizontal: 12, height: 32 },
+    newChatText: { color: colors.accent, fontWeight: '700', fontSize: 13 },
+    hello: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 20 },
+    helloEmoji: { fontSize: 40 },
+    helloTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 6 },
+    helloText: { color: colors.mute, textAlign: 'center', marginTop: 6, lineHeight: 20, paddingHorizontal: 8 },
+    warn: { color: colors.over, textAlign: 'center', marginTop: 10, fontWeight: '600' },
+    starters: { alignSelf: 'stretch', gap: 8, marginTop: 18 },
+    starter: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
+    starterText: { color: colors.ink, fontWeight: '600' },
+    bubble: { maxWidth: '86%', borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 8 },
+    mine: { alignSelf: 'flex-end', backgroundColor: colors.accent, borderBottomRightRadius: 6 },
+    theirs: { alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 6 },
+    errorBubble: { backgroundColor: colors.overSoft, borderColor: colors.overSoft },
+    bubbleText: { color: colors.ink, fontSize: 15, lineHeight: 21 },
+    thinking: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    thinkingText: { color: colors.mute },
+    bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
+    input: {
+      flex: 1,
+      minHeight: 44,
+      maxHeight: 120,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.card,
+      borderRadius: 22,
+      paddingHorizontal: 16,
+      paddingTop: 11,
+      paddingBottom: 11,
+      fontSize: 16,
+      color: colors.ink,
+    },
+    send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+    foot: { fontSize: 11, color: colors.mute, textAlign: 'center', paddingHorizontal: 16, paddingVertical: 6 },
+  }),
+);

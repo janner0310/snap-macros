@@ -7,7 +7,7 @@ import { getSupplements, newId, saveSupplements, supplementEntries } from '@/db'
 import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, ymd } from '@/lib/dates';
 import { doseText, PRESETS, supplementLabel, UNITS, type Preset, type Supplement, type Unit } from '@/lib/supplements';
-import { colors, SLOT_COLOR } from '@/theme';
+import { colors, SLOT_COLOR, themed } from '@/theme';
 
 const C = SLOT_COLOR.supplement;
 const EMPTY = { name: '', dose: '', unit: 'g' as Unit, kcal: '', protein: '', carbs: '', fat: '' };
@@ -140,9 +140,9 @@ export default function Supplements() {
       </View>
 
       <View style={s.card}>
-        <TextInput style={s.input} placeholder="Name, e.g. Creatine" value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} />
+        <TextInput placeholderTextColor={colors.mute} style={s.input} placeholder="Name, e.g. Creatine" value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} />
         <View style={[s.row, { marginTop: 8 }]}>
-          <TextInput
+          <TextInput placeholderTextColor={colors.mute}
             style={[s.input, { width: 96 }]}
             placeholder="Amount"
             keyboardType="decimal-pad"
@@ -162,7 +162,7 @@ export default function Supplements() {
         <Text style={s.label}>Calories and macros per dose (leave blank if none)</Text>
         <View style={s.grid}>
           {(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
-            <TextInput
+            <TextInput placeholderTextColor={colors.mute}
               key={k}
               style={[s.input, s.cell]}
               placeholder={k === 'kcal' ? 'kcal' : `${k[0].toUpperCase()}${k.slice(1)} g`}
@@ -187,32 +187,34 @@ export default function Supplements() {
   );
 }
 
-const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 40, backgroundColor: colors.bg, flexGrow: 1 },
-  section: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 4, marginBottom: 8 },
-  card: { backgroundColor: colors.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.line, marginBottom: 14 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
-  itemLine: { borderTopWidth: 1, borderTopColor: colors.line, marginTop: 4, paddingTop: 12 },
-  name: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  meta: { fontSize: 13, color: colors.mute, marginTop: 1 },
-  dots: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 8 },
-  dotCol: { alignItems: 'center', gap: 2 },
-  dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.line },
-  dotDay: { fontSize: 10, color: colors.mute },
-  count: { fontSize: 12, color: colors.mute, fontWeight: '700', marginLeft: 4, marginBottom: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
-  chip: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: 18, paddingHorizontal: 12, height: 36, justifyContent: 'center' },
-  chipOn: { backgroundColor: C.fg, borderColor: C.fg },
-  chipText: { color: colors.ink, fontWeight: '600', fontSize: 13 },
-  unit: { borderWidth: 1, borderColor: colors.line, borderRadius: 14, paddingHorizontal: 10, height: 32, justifyContent: 'center' },
-  input: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  per: { color: colors.mute, fontSize: 14 },
-  label: { color: colors.mute, fontSize: 13, marginTop: 4, marginBottom: 6 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cell: { flexBasis: '45%', flexGrow: 1 },
-  error: { color: colors.over, marginTop: 10, fontWeight: '600' },
-  btn: { flexDirection: 'row', gap: 6, backgroundColor: C.fg, borderRadius: 12, height: 48, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  small: { color: colors.mute, fontSize: 12, lineHeight: 17 },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    page: { padding: 16, paddingBottom: 40, backgroundColor: colors.bg, flexGrow: 1 },
+    section: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 4, marginBottom: 8 },
+    card: { backgroundColor: colors.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.line, marginBottom: 14 },
+    item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+    itemLine: { borderTopWidth: 1, borderTopColor: colors.line, marginTop: 4, paddingTop: 12 },
+    name: { fontSize: 16, fontWeight: '700', color: colors.ink },
+    meta: { fontSize: 13, color: colors.mute, marginTop: 1 },
+    dots: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 8 },
+    dotCol: { alignItems: 'center', gap: 2 },
+    dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.line },
+    dotDay: { fontSize: 10, color: colors.mute },
+    count: { fontSize: 12, color: colors.mute, fontWeight: '700', marginLeft: 4, marginBottom: 1 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+    chip: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: 18, paddingHorizontal: 12, height: 36, justifyContent: 'center' },
+    chipOn: { backgroundColor: C.fg, borderColor: C.fg },
+    chipText: { color: colors.ink, fontWeight: '600', fontSize: 13 },
+    unit: { borderWidth: 1, borderColor: colors.line, borderRadius: 14, paddingHorizontal: 10, height: 32, justifyContent: 'center' },
+    input: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    per: { color: colors.mute, fontSize: 14 },
+    label: { color: colors.mute, fontSize: 13, marginTop: 4, marginBottom: 6 },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    cell: { flexBasis: '45%', flexGrow: 1 },
+    error: { color: colors.over, marginTop: 10, fontWeight: '600' },
+    btn: { flexDirection: 'row', gap: 6, backgroundColor: C.fg, borderRadius: 12, height: 48, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+    btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    small: { color: colors.mute, fontSize: 12, lineHeight: 17 },
+  }),
+);

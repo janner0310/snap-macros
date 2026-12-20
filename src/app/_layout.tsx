@@ -1,9 +1,9 @@
 import { Stack } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
-import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { ReminderManager } from '@/components/ReminderManager';
 import { SyncManager } from '@/components/SyncManager';
+import { ThemeRoot } from '@/components/ThemeRoot';
 import { migrate } from '@/db';
 import { colors } from '@/theme';
 
@@ -14,23 +14,33 @@ WebBrowser.maybeCompleteAuthSession();
 export default function RootLayout() {
   return (
     <SQLiteProvider databaseName="snapmacros.db" onInit={migrate}>
-      <StatusBar style="dark" />
       <SyncManager />
       <ReminderManager />
-      <Stack screenOptions={{ headerTintColor: colors.ink, contentStyle: { backgroundColor: colors.bg } }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="add" options={{ title: 'Add food', presentation: 'modal' }} />
-        <Stack.Screen name="scan" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="photo" options={{ title: 'Photo', presentation: 'modal' }} />
-        <Stack.Screen name="entry" options={{ title: 'Food details', presentation: 'modal' }} />
-        <Stack.Screen name="supplements" options={{ title: 'My supplements', presentation: 'modal' }} />
-        <Stack.Screen name="water" options={{ title: 'Water', presentation: 'modal' }} />
-        <Stack.Screen name="reminders" options={{ title: 'Reminders', presentation: 'modal' }} />
-        <Stack.Screen name="wins" options={{ title: 'Your wins', presentation: 'modal' }} />
-        <Stack.Screen name="plan" options={{ title: 'Your plan', presentation: 'modal' }} />
-        <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
-        <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
-      </Stack>
+      <ThemeRoot>
+        <AppStack />
+      </ThemeRoot>
     </SQLiteProvider>
+  );
+}
+
+/** The screens. A component of its own so its colors are read after the theme is applied. */
+function AppStack() {
+  return (
+    <Stack screenOptions={{ headerTintColor: colors.ink, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="add" options={{ title: 'Add food', presentation: 'modal' }} />
+      <Stack.Screen name="scan" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+      <Stack.Screen name="photo" options={{ title: 'Photo', presentation: 'modal' }} />
+      <Stack.Screen name="entry" options={{ title: 'Food details', presentation: 'modal' }} />
+      <Stack.Screen name="supplements" options={{ title: 'My supplements', presentation: 'modal' }} />
+      <Stack.Screen name="settings" options={{ title: 'Settings', presentation: 'modal' }} />
+      <Stack.Screen name="body" options={{ title: 'Body', presentation: 'modal' }} />
+      <Stack.Screen name="water" options={{ title: 'Water', presentation: 'modal' }} />
+      <Stack.Screen name="reminders" options={{ title: 'Reminders', presentation: 'modal' }} />
+      <Stack.Screen name="wins" options={{ title: 'Your wins', presentation: 'modal' }} />
+      <Stack.Screen name="plan" options={{ title: 'Your plan', presentation: 'modal' }} />
+      <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
+      <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
+    </Stack>
   );
 }

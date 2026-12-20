@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { authRedirectUrl, sessionFromUrl } from '@/lib/googleAuth';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 export default function AuthCallback() {
   const params = useGlobalSearchParams<{ code?: string }>();
@@ -35,7 +35,9 @@ export default function AuthCallback() {
   );
 }
 
-const s = StyleSheet.create({
-  page: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.bg },
-  text: { color: colors.ink, fontSize: 16 },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    page: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.bg },
+    text: { color: colors.ink, fontSize: 16 },
+  }),
+);

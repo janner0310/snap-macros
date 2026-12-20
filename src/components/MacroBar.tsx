@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 type Props = { label: string; value: number; goal: number; color?: string; onDark?: boolean };
 
@@ -19,10 +19,12 @@ export function MacroBar({ label, value, goal, color = colors.white, onDark = tr
   );
 }
 
-const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
-  label: { width: 60, fontSize: 14, fontWeight: '600' },
-  track: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 5 },
-  value: { minWidth: 92, textAlign: 'right', fontSize: 13, fontVariant: ['tabular-nums'] },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
+    label: { width: 60, fontSize: 14, fontWeight: '600' },
+    track: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden' },
+    fill: { height: '100%', borderRadius: 5 },
+    value: { minWidth: 92, textAlign: 'right', fontSize: 13, fontVariant: ['tabular-nums'] },
+  }),
+);

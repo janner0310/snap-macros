@@ -1,9 +1,10 @@
 // The AI coach: gathers a short summary of the user's log, goals and supplements,
 // and sends it with the conversation to the AI model.
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { entriesForDate, getGoals, getMe, getProfile, getSupplements, getWater, getWaterPrefs, listWeighIns, totalsBetween, type Entry, type Goals } from '@/db';
+import { entriesForDate, getGoals, getGym, getMe, getProfile, getSupplements, getWater, getWaterPrefs, listDayTypes, listWeighIns, totalsBetween, type Entry, type Goals } from '@/db';
 import { chat, type ChatOutcome, type ChatTurn } from '@/lib/ai';
 import { addDays, monthYear, ymd } from '@/lib/dates';
+import { dayGoals, dayTypeFor, type DayType } from '@/lib/gym';
 import { firstName, WHYS, type Me } from '@/lib/me';
 import { ACTIVITIES, CARE, JOBS, MACRO_STYLES, weeklyTrend, type Profile, type WeighIn } from '@/lib/plan';
 import { showWeight } from '@/lib/units';
@@ -21,6 +22,8 @@ export type CoachData = {
   me?: Me;
   /** Water today and the daily goal (ml). */
   water?: { ml: number; goalMl: number };
+  /** Whether today is a training or rest day (when training days are set). */
+  dayType?: DayType;
 };
 
 const r = (x: number) => Math.round(x).toLocaleString('en-US');
@@ -102,6 +105,7 @@ export function describeData(d: CoachData): string {
         '.',
     );
   }
+  if (d.dayType) lines.push(d.dayType === 'train' ? 'Today is a training (gym) day; the targets above already include any training-day boost.' : 'Today is a rest day; the targets above already include any rest-day adjustment.');
   if (d.water) lines.push(`Water today: ${r(d.water.ml)} ml of a ${r(d.water.goalMl)} ml goal.`);
   return lines.join('\n');
 }
@@ -135,8 +139,20 @@ export async function loadCoachData(db: SQLiteDatabase): Promise<CoachData> {
     getSupplements(db),
     getMe(db),
   ]);
-  const [ml, wp] = await Promise.all([getWater(db, day), getWaterPrefs(db, profile?.weightKg)]);
-  return { now, goals, today, week, profile, weights, supplements, me, water: { ml, goalMl: wp.goalMl } };
+  const [ml, wp, gym, types] = await Promise.all([getWater(db, day), getWaterPrefs(db, profile?.weightKg), getGym(db, profile?.gymDays), listDayTypes(db)]);
+  const dayType = gym.days.length || types[day] ? dayTypeFor(day, gym, types[day]) : undefined;
+  return {
+    now,
+    goals: dayType ? dayGoals(goals, gym, dayType) : goals,
+    today,
+    week,
+    profile,
+    weights,
+    supplements,
+    me,
+    water: { ml, goalMl: wp.goalMl },
+    dayType,
+  };
 }
 
 /** Ask the coach. `turns` is the whole conversation; the last turn is the user's new message. */

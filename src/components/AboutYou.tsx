@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getMe, saveMe } from '@/db';
 import { cleanMe, DEFAULT_ME, WHYS, type Me } from '@/lib/me';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 export function AboutYou() {
   const db = useSQLiteContext();
@@ -79,17 +79,19 @@ export function AboutYou() {
   );
 }
 
-const s = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 6, marginBottom: 12 },
-  title: { fontSize: 17, fontWeight: '800', color: colors.ink },
-  label: { fontSize: 13, fontWeight: '700', color: colors.mute, marginTop: 6 },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
-  seg: { flexDirection: 'row', backgroundColor: colors.bg, borderRadius: 12, padding: 4 },
-  segBtn: { flex: 1, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.accent },
-  segText: { color: colors.mute, fontWeight: '700', fontSize: 14 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, paddingVertical: 8 },
-  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 6, marginBottom: 12 },
+    title: { fontSize: 17, fontWeight: '800', color: colors.ink },
+    label: { fontSize: 13, fontWeight: '700', color: colors.mute, marginTop: 6 },
+    input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
+    seg: { flexDirection: 'row', backgroundColor: colors.bg, borderRadius: 12, padding: 4 },
+    segBtn: { flex: 1, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+    segOn: { backgroundColor: colors.accent },
+    segText: { color: colors.mute, fontWeight: '700', fontSize: 14 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    chip: { borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, paddingVertical: 8 },
+    chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    chipText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  }),
+);

@@ -27,7 +27,7 @@ import {
   type Sex,
 } from '@/lib/plan';
 import { cmToFtIn, ftInToCm, showPace, showWeight, weightFrom, weightIn, weightUnit, type Units } from '@/lib/units';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 type Form = {
   sex: Sex;
@@ -392,7 +392,7 @@ function Field({
     <View style={{ flex: 1 }}>
       <Text style={s.label}>{label}</Text>
       <View style={s.inputRow}>
-        <TextInput
+        <TextInput placeholderTextColor={colors.mute}
           style={s.input}
           keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
           value={value}
@@ -416,50 +416,52 @@ function Macro({ label, g, color }: { label: string; g: number; color: string })
   );
 }
 
-const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 48, gap: 8 },
-  intro: { color: colors.mute, fontSize: 15, marginBottom: 4 },
-  label: { color: colors.ink, fontWeight: '700', fontSize: 14, marginTop: 10, marginBottom: 2 },
-  three: { flexDirection: 'row', gap: 10 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 10, paddingRight: 10 },
-  input: { flex: 1, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink, minWidth: 0 },
-  unit: { color: colors.mute, fontSize: 13 },
-  seg: { flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 4 },
-  segBtn: { flex: 1, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.accent },
-  segText: { color: colors.mute, fontWeight: '700', fontSize: 14 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12 },
-  optionOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.line },
-  radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
-  box: { width: 18, height: 18, borderRadius: 5, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  days: { flexDirection: 'row', gap: 6 },
-  day: { flex: 1, height: 42, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  dayOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  dayText: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  optionTitle: { color: colors.ink, fontWeight: '700', fontSize: 15 },
-  optionDetail: { color: colors.mute, fontSize: 13, marginTop: 1 },
-  dateCard: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.line, marginTop: 2, marginBottom: 8 },
-  dateLabel: { color: colors.mute, fontWeight: '600', textAlign: 'center' },
-  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
-  step: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  month: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  quickRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  quick: { flex: 1, height: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  quickOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  quickText: { color: colors.ink, fontWeight: '600', fontSize: 13 },
-  dateNote: { color: colors.accent, fontSize: 14, marginTop: 12, lineHeight: 20, fontWeight: '600' },
-  result: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 16, marginTop: 14, gap: 6 },
-  resultLabel: { color: colors.mute, fontWeight: '600' },
-  resultKcal: { color: colors.ink, fontSize: 30, fontWeight: '800' },
-  macros: { flexDirection: 'row', gap: 8, marginVertical: 4 },
-  macro: { flex: 1, backgroundColor: colors.bg, borderRadius: 12, padding: 10, gap: 2 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  macroG: { color: colors.ink, fontSize: 18, fontWeight: '800' },
-  macroLabel: { color: colors.mute, fontSize: 12 },
-  resultNote: { color: colors.ink, fontSize: 14, lineHeight: 20 },
-  warn: { color: colors.ink, backgroundColor: colors.note, borderRadius: 10, padding: 10, marginTop: 6 },
-  save: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
-  saveText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  small: { color: colors.mute, fontSize: 12, lineHeight: 17, marginTop: 6 },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    page: { padding: 16, paddingBottom: 48, gap: 8 },
+    intro: { color: colors.mute, fontSize: 15, marginBottom: 4 },
+    label: { color: colors.ink, fontWeight: '700', fontSize: 14, marginTop: 10, marginBottom: 2 },
+    three: { flexDirection: 'row', gap: 10 },
+    inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 10, paddingRight: 10 },
+    input: { flex: 1, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink, minWidth: 0 },
+    unit: { color: colors.mute, fontSize: 13 },
+    seg: { flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 4 },
+    segBtn: { flex: 1, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+    segOn: { backgroundColor: colors.accent },
+    segText: { color: colors.mute, fontWeight: '700', fontSize: 14 },
+    option: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12 },
+    optionOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+    radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.line },
+    radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
+    box: { width: 18, height: 18, borderRadius: 5, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+    days: { flexDirection: 'row', gap: 6 },
+    day: { flex: 1, height: 42, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+    dayOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    dayText: { fontSize: 15, fontWeight: '700', color: colors.ink },
+    optionTitle: { color: colors.ink, fontWeight: '700', fontSize: 15 },
+    optionDetail: { color: colors.mute, fontSize: 13, marginTop: 1 },
+    dateCard: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.line, marginTop: 2, marginBottom: 8 },
+    dateLabel: { color: colors.mute, fontWeight: '600', textAlign: 'center' },
+    stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+    step: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+    month: { fontSize: 22, fontWeight: '800', color: colors.ink },
+    quickRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    quick: { flex: 1, height: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+    quickOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    quickText: { color: colors.ink, fontWeight: '600', fontSize: 13 },
+    dateNote: { color: colors.accent, fontSize: 14, marginTop: 12, lineHeight: 20, fontWeight: '600' },
+    result: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 16, marginTop: 14, gap: 6 },
+    resultLabel: { color: colors.mute, fontWeight: '600' },
+    resultKcal: { color: colors.ink, fontSize: 30, fontWeight: '800' },
+    macros: { flexDirection: 'row', gap: 8, marginVertical: 4 },
+    macro: { flex: 1, backgroundColor: colors.bg, borderRadius: 12, padding: 10, gap: 2 },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    macroG: { color: colors.ink, fontSize: 18, fontWeight: '800' },
+    macroLabel: { color: colors.mute, fontSize: 12 },
+    resultNote: { color: colors.ink, fontSize: 14, lineHeight: 20 },
+    warn: { color: colors.ink, backgroundColor: colors.note, borderRadius: 10, padding: 10, marginTop: 6 },
+    save: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
+    saveText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    small: { color: colors.mute, fontSize: 12, lineHeight: 17, marginTop: 6 },
+  }),
+);

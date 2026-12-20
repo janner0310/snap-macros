@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { fromYmd } from '@/lib/dates';
 import type { WeighIn } from '@/lib/plan';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 const H = 140;
 const PAD = 8;
@@ -72,9 +72,11 @@ export function WeightChart({ list, goalKg }: { list: WeighIn[]; goalKg?: number
   );
 }
 
-const s = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 6 },
-  axis: { height: H, justifyContent: 'space-between', paddingVertical: PAD - 6 },
-  axisText: { color: colors.mute, fontSize: 11, fontVariant: ['tabular-nums'] },
-  dates: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, marginRight: 34 },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    row: { flexDirection: 'row', gap: 6 },
+    axis: { height: H, justifyContent: 'space-between', paddingVertical: PAD - 6 },
+    axisText: { color: colors.mute, fontSize: 11, fontVariant: ['tabular-nums'] },
+    dates: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, marginRight: 34 },
+  }),
+);

@@ -9,7 +9,7 @@ import { getSupplements } from '@/db';
 import { askPermission, getPermission, remindersSupported, type Permission } from '@/lib/notify';
 import { MAX_WATER_TIMES, shiftTime, showTime, sortTimes, type ReminderKind, type ReminderPrefs, type Time } from '@/lib/reminders';
 import { getReminders, refreshReminders, saveReminders } from '@/lib/remindersLoad';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 const DAYS = Array.from({ length: 7 }, (_, i) => new Date(2023, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'narrow' })); // Jan 1 2023 was a Sunday
 
@@ -210,31 +210,33 @@ function Stepper({ t, onChange, disabled }: { t: Time; onChange: (t: Time) => vo
   );
 }
 
-const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 40, backgroundColor: colors.bg, flexGrow: 1 },
-  intro: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: colors.accentSoft, borderRadius: 16, padding: 12, marginBottom: 12 },
-  introEmoji: { fontSize: 26 },
-  introText: { flex: 1, color: colors.ink, fontSize: 13.5, lineHeight: 19 },
-  warn: { flexDirection: 'row', gap: 10, backgroundColor: colors.note, borderRadius: 14, padding: 12, marginBottom: 12, alignItems: 'flex-start' },
-  warnText: { flex: 1, color: colors.ink, fontSize: 13.5, lineHeight: 19 },
-  warnLink: { color: colors.accent, fontWeight: '700', marginTop: 6 },
-  section: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 8, marginBottom: 8 },
-  card: { backgroundColor: colors.card, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1, borderColor: colors.line, marginBottom: 12 },
-  dim: { opacity: 0.6 },
-  divider: { height: 1, backgroundColor: colors.line },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  rowLabel: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink },
-  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bg, borderRadius: 10 },
-  stepBtn: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center' },
-  time: { minWidth: 70, textAlign: 'center', fontSize: 14, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 4 },
-  timeLabel: { flex: 1, fontSize: 14, color: colors.mute },
-  remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  addTime: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 10, paddingLeft: 4 },
-  addTimeText: { color: colors.accent, fontWeight: '700' },
-  hint: { fontSize: 12.5, color: colors.mute, paddingBottom: 10, lineHeight: 18 },
-  days: { flexDirection: 'row', gap: 6, paddingBottom: 10 },
-  day: { flex: 1, height: 36, borderRadius: 10, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
-  daySel: { backgroundColor: colors.accent },
-  dayText: { fontWeight: '700', color: colors.ink },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    page: { padding: 16, paddingBottom: 40, backgroundColor: colors.bg, flexGrow: 1 },
+    intro: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: colors.accentSoft, borderRadius: 16, padding: 12, marginBottom: 12 },
+    introEmoji: { fontSize: 26 },
+    introText: { flex: 1, color: colors.ink, fontSize: 13.5, lineHeight: 19 },
+    warn: { flexDirection: 'row', gap: 10, backgroundColor: colors.note, borderRadius: 14, padding: 12, marginBottom: 12, alignItems: 'flex-start' },
+    warnText: { flex: 1, color: colors.ink, fontSize: 13.5, lineHeight: 19 },
+    warnLink: { color: colors.accent, fontWeight: '700', marginTop: 6 },
+    section: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 8, marginBottom: 8 },
+    card: { backgroundColor: colors.card, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1, borderColor: colors.line, marginBottom: 12 },
+    dim: { opacity: 0.6 },
+    divider: { height: 1, backgroundColor: colors.line },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+    rowLabel: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink },
+    stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bg, borderRadius: 10 },
+    stepBtn: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center' },
+    time: { minWidth: 70, textAlign: 'center', fontSize: 14, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
+    timeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 4 },
+    timeLabel: { flex: 1, fontSize: 14, color: colors.mute },
+    remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+    addTime: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 10, paddingLeft: 4 },
+    addTimeText: { color: colors.accent, fontWeight: '700' },
+    hint: { fontSize: 12.5, color: colors.mute, paddingBottom: 10, lineHeight: 18 },
+    days: { flexDirection: 'row', gap: 6, paddingBottom: 10 },
+    day: { flex: 1, height: 36, borderRadius: 10, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+    daySel: { backgroundColor: colors.accent },
+    dayText: { fontWeight: '700', color: colors.ink },
+  }),
+);

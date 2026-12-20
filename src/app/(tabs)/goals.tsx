@@ -10,7 +10,7 @@ import { fromYmd, monthYear, weeksFromNow, ymd } from '@/lib/dates';
 import { bmi, bmiLabel, currentPace, healthyRange, makePlan, PACES, paceForDate, weeklyTrend, type Profile, type WeighIn } from '@/lib/plan';
 import { useSyncStatus } from '@/lib/sync';
 import { showPace, showWeight, weightFrom, weightIn, weightUnit, type Units } from '@/lib/units';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 const FIELDS: { key: keyof Goals; label: string; unit: string }[] = [
   { key: 'kcal', label: 'Calories', unit: 'kcal' },
@@ -282,7 +282,7 @@ export default function GoalsScreen() {
           <View key={f.key} style={s.field}>
             <Text style={s.label}>{f.label}</Text>
             <View style={s.row}>
-              <TextInput
+              <TextInput placeholderTextColor={colors.mute}
                 style={[s.input, { flex: 1 }]}
                 keyboardType="number-pad"
                 value={form[f.key]}
@@ -318,40 +318,42 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 40, gap: 12 },
-  card: { backgroundColor: colors.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.line, gap: 10 },
-  center: { alignItems: 'center' },
-  head: { flexDirection: 'row', alignItems: 'center' },
-  cardTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
-  body: { color: colors.mute, fontSize: 14, lineHeight: 20 },
-  lead: { color: colors.ink, fontSize: 15, lineHeight: 21, fontWeight: '600' },
-  small: { color: colors.mute, fontSize: 12, lineHeight: 17 },
-  edit: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 34, borderRadius: 10, backgroundColor: colors.accentSoft },
-  editText: { color: colors.accent, fontWeight: '700' },
-  win: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 12, padding: 12 },
-  target: { backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12, marginTop: 12 },
-  targetHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  targetTitle: { color: colors.accent, fontWeight: '800', fontSize: 15, flex: 1 },
-  targetText: { color: colors.ink, fontSize: 14, marginTop: 6, lineHeight: 20 },
-  winText: { flex: 1, color: colors.ink, fontWeight: '600' },
-  stats: { flexDirection: 'row', gap: 8 },
-  stat: { flex: 1, backgroundColor: colors.bg, borderRadius: 12, padding: 10 },
-  statLabel: { color: colors.mute, fontSize: 12, fontWeight: '600' },
-  statValue: { color: colors.ink, fontSize: 16, fontWeight: '800', marginTop: 2 },
-  logRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  logBtn: { height: 48, paddingHorizontal: 20 },
-  note: { color: colors.ink, backgroundColor: colors.note, borderRadius: 10, padding: 10 },
-  wRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
-  wDate: { flex: 1, color: colors.ink, fontSize: 15 },
-  wDiff: { color: colors.mute, fontSize: 13, fontVariant: ['tabular-nums'] },
-  wKg: { color: colors.ink, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  field: { gap: 6 },
-  label: { fontWeight: '600', color: colors.ink },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 48, paddingHorizontal: 12, fontSize: 16, color: colors.ink, backgroundColor: colors.card },
-  unit: { width: 34, color: colors.mute },
-  btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  btnSec: { backgroundColor: colors.accentSoft },
-  btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    page: { padding: 16, paddingBottom: 40, gap: 12 },
+    card: { backgroundColor: colors.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.line, gap: 10 },
+    center: { alignItems: 'center' },
+    head: { flexDirection: 'row', alignItems: 'center' },
+    cardTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
+    body: { color: colors.mute, fontSize: 14, lineHeight: 20 },
+    lead: { color: colors.ink, fontSize: 15, lineHeight: 21, fontWeight: '600' },
+    small: { color: colors.mute, fontSize: 12, lineHeight: 17 },
+    edit: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 34, borderRadius: 10, backgroundColor: colors.accentSoft },
+    editText: { color: colors.accent, fontWeight: '700' },
+    win: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 12, padding: 12 },
+    target: { backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12, marginTop: 12 },
+    targetHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    targetTitle: { color: colors.accent, fontWeight: '800', fontSize: 15, flex: 1 },
+    targetText: { color: colors.ink, fontSize: 14, marginTop: 6, lineHeight: 20 },
+    winText: { flex: 1, color: colors.ink, fontWeight: '600' },
+    stats: { flexDirection: 'row', gap: 8 },
+    stat: { flex: 1, backgroundColor: colors.bg, borderRadius: 12, padding: 10 },
+    statLabel: { color: colors.mute, fontSize: 12, fontWeight: '600' },
+    statValue: { color: colors.ink, fontSize: 16, fontWeight: '800', marginTop: 2 },
+    logRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    logBtn: { height: 48, paddingHorizontal: 20 },
+    note: { color: colors.ink, backgroundColor: colors.note, borderRadius: 10, padding: 10 },
+    wRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
+    wDate: { flex: 1, color: colors.ink, fontSize: 15 },
+    wDiff: { color: colors.mute, fontSize: 13, fontVariant: ['tabular-nums'] },
+    wKg: { color: colors.ink, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    field: { gap: 6 },
+    label: { fontWeight: '600', color: colors.ink },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 48, paddingHorizontal: 12, fontSize: 16, color: colors.ink, backgroundColor: colors.card },
+    unit: { width: 34, color: colors.mute },
+    btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+    btnSec: { backgroundColor: colors.accentSoft },
+    btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+  }),
+);

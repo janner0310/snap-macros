@@ -10,7 +10,7 @@ import { confirmDestructive } from '@/lib/confirm';
 import { mealTotals, type SavedMeal } from '@/lib/meals';
 import { microsJson, scaleMicros } from '@/lib/micros';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
-import { cap, colors, SLOTS, type Slot } from '@/theme';
+import { cap, colors, SLOTS, type Slot, themed } from '@/theme';
 
 const num = (v: string) => {
   const n = parseFloat(v.replace(',', '.'));
@@ -107,10 +107,10 @@ export default function AddFood() {
 
       {manual && (
         <View style={s.panel}>
-          <TextInput style={s.input} placeholder="Food name" value={m.name} onChangeText={(v) => setM({ ...m, name: v })} />
+          <TextInput placeholderTextColor={colors.mute} style={s.input} placeholder="Food name" value={m.name} onChangeText={(v) => setM({ ...m, name: v })} />
           <View style={s.grid}>
             {(['grams', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'] as const).map((k) => (
-              <TextInput
+              <TextInput placeholderTextColor={colors.mute}
                 key={k}
                 style={[s.input, s.cell]}
                 placeholder={k === 'grams' ? 'Grams' : k === 'kcal' ? 'kcal' : k === 'sodium' ? 'Sodium mg' : `${cap(k)} g`}
@@ -131,7 +131,7 @@ export default function AddFood() {
         <View style={s.panel}>
           <Text style={s.pickedName}>{picked.name}</Text>
           <View style={s.row}>
-            <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} keyboardType="decimal-pad" value={grams} onChangeText={setGrams} accessibilityLabel="Grams" />
+            <TextInput placeholderTextColor={colors.mute} style={[s.input, { flex: 1, minWidth: 0 }]} keyboardType="decimal-pad" value={grams} onChangeText={setGrams} accessibilityLabel="Grams" />
             <Text style={s.unit}>g</Text>
             {[0.5, 1, 2].map((x) => (
               <Pressable key={x} style={s.mult} onPress={() => setGrams(String(r0(picked.serving * x)))}>
@@ -233,7 +233,7 @@ export default function AddFood() {
         </View>
       )}
 
-      <TextInput style={s.search} placeholder="Search foods, e.g. adobo, kanin, Big Mac" value={q} onChangeText={setQ} clearButtonMode="while-editing" autoCorrect={false} />
+      <TextInput placeholderTextColor={colors.mute} style={s.search} placeholder="Search foods, e.g. adobo, kanin, Big Mac" value={q} onChangeText={setQ} clearButtonMode="while-editing" autoCorrect={false} />
     </View>
   );
 
@@ -277,36 +277,38 @@ export default function AddFood() {
   );
 }
 
-const s = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { color: colors.ink, fontWeight: '600' },
-  capture: { flexDirection: 'row', gap: 10, marginBottom: 14 },
-  capBtn: { flex: 1, height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  capSec: { borderWidth: 1, borderColor: colors.line },
-  capText: { color: colors.white, fontWeight: '700', fontSize: 13 },
-  panel: { backgroundColor: colors.card, borderRadius: 16, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.line },
-  input: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  cell: { flexBasis: '30%', flexGrow: 1 },
-  save: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  saveText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  pickedName: { fontSize: 18, fontWeight: '700', color: colors.ink, marginBottom: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  unit: { color: colors.mute, fontSize: 16 },
-  mult: { width: 46, height: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
-  multText: { fontWeight: '700', color: colors.ink },
-  hint: { color: colors.mute, fontSize: 13, marginTop: 6 },
-  totalsRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, marginTop: 12 },
-  totals: { color: colors.ink, fontSize: 14 },
-  totalsBig: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  extras: { color: colors.mute, fontSize: 13, marginTop: 4 },
-  section: { color: colors.mute, fontWeight: '600', marginBottom: 6 },
-  search: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: 14, height: 50, paddingHorizontal: 16, fontSize: 16, marginBottom: 6, color: colors.ink },
-  food: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.line, borderRadius: 12 },
-  myMeal: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 12, marginBottom: 8 },
-  foodName: { fontSize: 16, fontWeight: '600', color: colors.ink },
-  foodMeta: { fontSize: 13, color: colors.mute, marginTop: 2 },
-  foodKcal: { fontSize: 16, fontWeight: '700', color: colors.ink },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+    chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
+    chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    chipText: { color: colors.ink, fontWeight: '600' },
+    capture: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+    capBtn: { flex: 1, height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
+    capSec: { borderWidth: 1, borderColor: colors.line },
+    capText: { color: colors.white, fontWeight: '700', fontSize: 13 },
+    panel: { backgroundColor: colors.card, borderRadius: 16, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.line },
+    input: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+    cell: { flexBasis: '30%', flexGrow: 1 },
+    save: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+    saveText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    pickedName: { fontSize: 18, fontWeight: '700', color: colors.ink, marginBottom: 10 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    unit: { color: colors.mute, fontSize: 16 },
+    mult: { width: 46, height: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+    multText: { fontWeight: '700', color: colors.ink },
+    hint: { color: colors.mute, fontSize: 13, marginTop: 6 },
+    totalsRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, marginTop: 12 },
+    totals: { color: colors.ink, fontSize: 14 },
+    totalsBig: { fontSize: 22, fontWeight: '800', color: colors.ink },
+    extras: { color: colors.mute, fontSize: 13, marginTop: 4 },
+    section: { color: colors.mute, fontWeight: '600', marginBottom: 6 },
+    search: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: 14, height: 50, paddingHorizontal: 16, fontSize: 16, marginBottom: 6, color: colors.ink },
+    food: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.line, borderRadius: 12 },
+    myMeal: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 12, marginBottom: 8 },
+    foodName: { fontSize: 16, fontWeight: '600', color: colors.ink },
+    foodMeta: { fontSize: 13, color: colors.mute, marginTop: 2 },
+    foodKcal: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  }),
+);

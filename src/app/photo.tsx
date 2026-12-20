@@ -25,7 +25,7 @@ import { microsJson, scaleMicros, type Micros } from '@/lib/micros';
 import { recognizeFood, recognizerAvailable, warmUpRecognizer } from '@/lib/foodRecognizer';
 import { guessToItem, type Guess } from '@/lib/guess';
 import { deletePhoto, readPhotoBase64, storePendingPhoto, toJpegBase64 } from '@/lib/photos';
-import { cap, colors, SLOT_COLOR, SLOT_ICON, SLOTS, type Slot } from '@/theme';
+import { cap, colors, SLOT_COLOR, SLOT_ICON, SLOTS, type Slot, themed } from '@/theme';
 
 type Item = {
   name: string;
@@ -307,7 +307,7 @@ export default function PhotoScreen() {
             </View>
             <Text style={s.label}>Or describe it (also adds detail to a photo)</Text>
             <View style={s.row}>
-              <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="2 eggs, toast, black coffee" value={text} onChangeText={setText} returnKeyType="go" onSubmitEditing={() => text.trim() && run(null, text.trim())} />
+              <TextInput placeholderTextColor={colors.mute} style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="2 eggs, toast, black coffee" value={text} onChangeText={setText} returnKeyType="go" onSubmitEditing={() => text.trim() && run(null, text.trim())} />
               <Pressable style={[s.go, !text.trim() && { opacity: 0.4 }]} disabled={!text.trim()} onPress={() => run(null, text.trim())}>
                 <Text style={s.btnText}>Go</Text>
               </Pressable>
@@ -398,17 +398,17 @@ export default function PhotoScreen() {
 
         {state.kind === 'review' && t && (
           <View>
-            <TextInput style={[s.input, s.titleInput]} value={state.title} onChangeText={(v) => setState({ ...state, title: v })} accessibilityLabel="Meal name" />
+            <TextInput placeholderTextColor={colors.mute} style={[s.input, s.titleInput]} value={state.title} onChangeText={(v) => setState({ ...state, title: v })} accessibilityLabel="Meal name" />
             {state.items.length === 0 && <Text style={s.hint}>No items yet. Add one below.</Text>}
             {state.items.map((it, i) => {
               const f = scale(it);
               return (
                 <View key={i} style={s.item}>
                   <View style={s.row}>
-                    <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} value={it.name} onChangeText={(v) => setItem(i, { name: v })} accessibilityLabel="Item name" />
+                    <TextInput placeholderTextColor={colors.mute} style={[s.input, { flex: 1, minWidth: 0 }]} value={it.name} onChangeText={(v) => setItem(i, { name: v })} accessibilityLabel="Item name" />
                     {it.g0 > 0 && (
                       <View style={s.gramWrap}>
-                        <TextInput style={[s.input, s.gram]} keyboardType="decimal-pad" value={it.g} onChangeText={(v) => setItem(i, { g: v })} accessibilityLabel="Grams" />
+                        <TextInput placeholderTextColor={colors.mute} style={[s.input, s.gram]} keyboardType="decimal-pad" value={it.g} onChangeText={(v) => setItem(i, { g: v })} accessibilityLabel="Grams" />
                         <Text style={s.gUnit}>g</Text>
                       </View>
                     )}
@@ -479,10 +479,10 @@ export default function PhotoScreen() {
             </View>
 
             <View style={s.extra}>
-              <TextInput style={s.input} placeholder="Add item" value={extra.name} onChangeText={(v) => setExtra({ ...extra, name: v })} />
+              <TextInput placeholderTextColor={colors.mute} style={s.input} placeholder="Add item" value={extra.name} onChangeText={(v) => setExtra({ ...extra, name: v })} />
               <View style={s.grid}>
                 {(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
-                  <TextInput
+                  <TextInput placeholderTextColor={colors.mute}
                     key={k}
                     style={[s.input, s.cell]}
                     placeholder={k === 'kcal' ? 'kcal' : `${cap(k)} g`}
@@ -505,53 +505,55 @@ export default function PhotoScreen() {
   );
 }
 
-const s = StyleSheet.create({
-  preview: { width: '100%', height: 240, borderRadius: 16, marginBottom: 14, backgroundColor: colors.card },
-  notice: { backgroundColor: colors.note, borderRadius: 12, padding: 12, marginBottom: 14 },
-  noticeText: { color: colors.ink, fontSize: 14 },
-  bigRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
-  big: { flex: 1, height: 120, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  bigText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  label: { fontWeight: '600', color: colors.ink, marginBottom: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink, backgroundColor: colors.bg },
-  go: { backgroundColor: colors.accent, borderRadius: 10, height: 46, paddingHorizontal: 18, justifyContent: 'center' },
-  hint: { color: colors.mute, fontSize: 13, marginTop: 8 },
-  loading: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 20 },
-  center: { alignItems: 'center', paddingVertical: 20, gap: 6 },
-  title: { fontSize: 20, fontWeight: '800', color: colors.ink },
-  titleInput: { fontSize: 18, fontWeight: '700', marginBottom: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 },
-  chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { color: colors.ink, fontWeight: '500' },
-  item: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 10, marginBottom: 8 },
-  gramWrap: { width: 90, justifyContent: 'center' },
-  gram: { paddingRight: 24 },
-  gUnit: { position: 'absolute', right: 10, color: colors.mute },
-  meta: { color: colors.mute, fontSize: 13, marginTop: 6 },
-  guess: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, marginTop: 10 },
-  guessName: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  pct: { backgroundColor: colors.accentSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
-  pctText: { color: colors.accent, fontWeight: '800', fontSize: 13 },
-  ask: { backgroundColor: colors.note, borderRadius: 12, padding: 12, marginTop: 4 },
-  askText: { color: colors.ink, fontSize: 15 },
-  extra: { backgroundColor: colors.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: colors.line },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  cell: { flexBasis: '22%', flexGrow: 1 },
-  total: { flexDirection: 'row', alignItems: 'baseline', gap: 12, borderTopWidth: 2, borderTopColor: colors.ink, marginTop: 16, paddingTop: 12, flexWrap: 'wrap' },
-  totalBig: { fontSize: 30, fontWeight: '800', color: colors.ink },
-  totalMacros: { fontSize: 15, color: colors.ink, fontWeight: '600' },
-  totalExtras: { fontSize: 13, color: colors.mute, marginTop: 4 },
-  addTo: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 16, marginBottom: 8 },
-  meals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  mealBtn: { flexBasis: '47%', flexGrow: 1, height: 64, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  mealText: { fontSize: 16, fontWeight: '700' },
-  mealBtnSmall: { flexBasis: '47%', flexGrow: 1, height: 44, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  mealTextSmall: { fontSize: 14, fontWeight: '600' },
-  moreHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
-  moreText: { flex: 1, color: colors.ink, fontWeight: '600' },
-  btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12, alignSelf: 'stretch', paddingHorizontal: 20 },
-  btnSec: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
-  btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    preview: { width: '100%', height: 240, borderRadius: 16, marginBottom: 14, backgroundColor: colors.card },
+    notice: { backgroundColor: colors.note, borderRadius: 12, padding: 12, marginBottom: 14 },
+    noticeText: { color: colors.ink, fontSize: 14 },
+    bigRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
+    big: { flex: 1, height: 120, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 8 },
+    bigText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    label: { fontWeight: '600', color: colors.ink, marginBottom: 6 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink, backgroundColor: colors.bg },
+    go: { backgroundColor: colors.accent, borderRadius: 10, height: 46, paddingHorizontal: 18, justifyContent: 'center' },
+    hint: { color: colors.mute, fontSize: 13, marginTop: 8 },
+    loading: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 20 },
+    center: { alignItems: 'center', paddingVertical: 20, gap: 6 },
+    title: { fontSize: 20, fontWeight: '800', color: colors.ink },
+    titleInput: { fontSize: 18, fontWeight: '700', marginBottom: 12 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 },
+    chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
+    chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    chipText: { color: colors.ink, fontWeight: '500' },
+    item: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 10, marginBottom: 8 },
+    gramWrap: { width: 90, justifyContent: 'center' },
+    gram: { paddingRight: 24 },
+    gUnit: { position: 'absolute', right: 10, color: colors.mute },
+    meta: { color: colors.mute, fontSize: 13, marginTop: 6 },
+    guess: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, marginTop: 10 },
+    guessName: { fontSize: 16, fontWeight: '700', color: colors.ink },
+    pct: { backgroundColor: colors.accentSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
+    pctText: { color: colors.accent, fontWeight: '800', fontSize: 13 },
+    ask: { backgroundColor: colors.note, borderRadius: 12, padding: 12, marginTop: 4 },
+    askText: { color: colors.ink, fontSize: 15 },
+    extra: { backgroundColor: colors.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: colors.line },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+    cell: { flexBasis: '22%', flexGrow: 1 },
+    total: { flexDirection: 'row', alignItems: 'baseline', gap: 12, borderTopWidth: 2, borderTopColor: colors.ink, marginTop: 16, paddingTop: 12, flexWrap: 'wrap' },
+    totalBig: { fontSize: 30, fontWeight: '800', color: colors.ink },
+    totalMacros: { fontSize: 15, color: colors.ink, fontWeight: '600' },
+    totalExtras: { fontSize: 13, color: colors.mute, marginTop: 4 },
+    addTo: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 16, marginBottom: 8 },
+    meals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    mealBtn: { flexBasis: '47%', flexGrow: 1, height: 64, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+    mealText: { fontSize: 16, fontWeight: '700' },
+    mealBtnSmall: { flexBasis: '47%', flexGrow: 1, height: 44, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+    mealTextSmall: { fontSize: 14, fontWeight: '600' },
+    moreHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
+    moreText: { flex: 1, color: colors.ink, fontWeight: '600' },
+    btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12, alignSelf: 'stretch', paddingHorizontal: 20 },
+    btnSec: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
+    btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+  }),
+);

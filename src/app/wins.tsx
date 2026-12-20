@@ -8,7 +8,7 @@ import { useSyncStatus } from '@/lib/sync';
 import { showWeight } from '@/lib/units';
 import type { Win, WinGroup } from '@/lib/wins';
 import { loadWins, type WinsInfo } from '@/lib/winsLoad';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 const GROUPS: { key: WinGroup; label: string }[] = [
   { key: 'logging', label: 'Logging' },
@@ -133,30 +133,32 @@ function Best({ emoji, value, label, wide }: { emoji: string; value: string; lab
   );
 }
 
-const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 40, backgroundColor: colors.bg, flexGrow: 1 },
-  hero: { backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.line, padding: 18, alignItems: 'center' },
-  heroEmoji: { fontSize: 44 },
-  heroNum: { fontSize: 30, fontWeight: '800', color: colors.ink, marginTop: 4, fontVariant: ['tabular-nums'] },
-  heroOf: { fontSize: 16, fontWeight: '600', color: colors.mute },
-  heroLine: { fontSize: 14, color: colors.ink, marginTop: 6, textAlign: 'center', lineHeight: 20 },
-  next: { fontSize: 13, color: colors.accent, fontWeight: '700', marginTop: 10, textAlign: 'center', backgroundColor: colors.accentSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
-  section: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 20, marginBottom: 10 },
-  count: { fontSize: 13, fontWeight: '600', color: colors.mute },
-  bests: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  best: { width: '48.5%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 12 },
-  bestEmoji: { fontSize: 22 },
-  bestVal: { fontSize: 17, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
-  bestLabel: { fontSize: 12, color: colors.mute, marginTop: 1 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { width: '31.5%', flexGrow: 1, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 10, alignItems: 'center', minHeight: 128 },
-  tileOn: { backgroundColor: colors.accentSoft, borderColor: colors.accentSoft },
-  tileEmoji: { fontSize: 30, marginTop: 2 },
-  locked: { opacity: 0.3 },
-  tileTitle: { fontSize: 12.5, fontWeight: '700', color: colors.ink, textAlign: 'center', marginTop: 6, minHeight: 32 },
-  tileOnText: { fontSize: 11, color: colors.accent, fontWeight: '700', marginTop: 4 },
-  track: { alignSelf: 'stretch', height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 6, overflow: 'hidden' },
-  fill: { height: 4, borderRadius: 2, backgroundColor: colors.accent },
-  tileHint: { fontSize: 10.5, color: colors.mute, marginTop: 4, textAlign: 'center' },
-  note: { fontSize: 13, color: colors.mute, marginTop: 14, lineHeight: 19 },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    page: { padding: 16, paddingBottom: 40, backgroundColor: colors.bg, flexGrow: 1 },
+    hero: { backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.line, padding: 18, alignItems: 'center' },
+    heroEmoji: { fontSize: 44 },
+    heroNum: { fontSize: 30, fontWeight: '800', color: colors.ink, marginTop: 4, fontVariant: ['tabular-nums'] },
+    heroOf: { fontSize: 16, fontWeight: '600', color: colors.mute },
+    heroLine: { fontSize: 14, color: colors.ink, marginTop: 6, textAlign: 'center', lineHeight: 20 },
+    next: { fontSize: 13, color: colors.accent, fontWeight: '700', marginTop: 10, textAlign: 'center', backgroundColor: colors.accentSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
+    section: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 20, marginBottom: 10 },
+    count: { fontSize: 13, fontWeight: '600', color: colors.mute },
+    bests: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    best: { width: '48.5%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 12 },
+    bestEmoji: { fontSize: 22 },
+    bestVal: { fontSize: 17, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+    bestLabel: { fontSize: 12, color: colors.mute, marginTop: 1 },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    tile: { width: '31.5%', flexGrow: 1, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 10, alignItems: 'center', minHeight: 128 },
+    tileOn: { backgroundColor: colors.accentSoft, borderColor: colors.accentSoft },
+    tileEmoji: { fontSize: 30, marginTop: 2 },
+    locked: { opacity: 0.3 },
+    tileTitle: { fontSize: 12.5, fontWeight: '700', color: colors.ink, textAlign: 'center', marginTop: 6, minHeight: 32 },
+    tileOnText: { fontSize: 11, color: colors.accent, fontWeight: '700', marginTop: 4 },
+    track: { alignSelf: 'stretch', height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 6, overflow: 'hidden' },
+    fill: { height: 4, borderRadius: 2, backgroundColor: colors.accent },
+    tileHint: { fontSize: 10.5, color: colors.mute, marginTop: 4, textAlign: 'center' },
+    note: { fontSize: 13, color: colors.mute, marginTop: 14, lineHeight: 19 },
+  }),
+);

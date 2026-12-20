@@ -4,6 +4,8 @@ import { cleanMeals, type SavedMeal } from '@/lib/meals';
 import { cleanMe, type Me } from '@/lib/me';
 import { scaleMicrosJson } from '@/lib/micros';
 import { cleanList, type Supplement } from '@/lib/supplements';
+import { cleanMeasure, cleanPhotos, type Measurement, type ProgressPhoto } from '@/lib/body';
+import { cleanGym, type DayType, type GymPrefs } from '@/lib/gym';
 import { cleanWaterPrefs, type WaterPrefs } from '@/lib/water';
 import { cleanWinsState, type WinsState } from '@/lib/wins';
 import type { Slot } from '@/theme';
@@ -463,7 +465,69 @@ export async function saveWaterPrefs(db: SQLiteDatabase, p: WaterPrefs) {
   changed();
 }
 
-// --- Phone-only preferences (reminders) ---
+// --- Gym: training weekdays and the training-day boost ('gym'), and days switched by hand ('daytype:YYYY-MM-DD') ---
+
+export async function getGym(db: SQLiteDatabase, gymDaysCount?: number): Promise<GymPrefs> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'gym'");
+  try {
+    return cleanGym(row?.value ? JSON.parse(row.value) : null, gymDaysCount);
+  } catch {
+    return cleanGym(null, gymDaysCount);
+  }
+}
+
+export async function saveGym(db: SQLiteDatabase, g: GymPrefs) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('gym', ?, ?, 1)", [JSON.stringify(g), Date.now()]);
+  changed();
+}
+
+/** Days switched to training or rest by hand. */
+export async function listDayTypes(db: SQLiteDatabase): Promise<Record<string, DayType>> {
+  const rows = await db.getAllAsync<{ key: string; value: string }>("SELECT key, value FROM settings WHERE key LIKE 'daytype:%'");
+  const out: Record<string, DayType> = {};
+  for (const r of rows) if (r.value === 'train' || r.value === 'rest') out[r.key.slice(8)] = r.value;
+  return out;
+}
+
+/** Switch a day to training or rest; null goes back to the weekly schedule. */
+export async function setDayType(db: SQLiteDatabase, date: string, t: DayType | null) {
+  await db.runAsync('INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES (?, ?, ?, 1)', [`daytype:${date}`, t ?? '', Date.now()]);
+  changed();
+}
+
+// --- Body measurements: one synced row per day under 'measure:YYYY-MM-DD' (JSON, cm and %) ---
+
+export async function listMeasurements(db: SQLiteDatabase): Promise<Measurement[]> {
+  const rows = await db.getAllAsync<{ key: string; value: string }>("SELECT key, value FROM settings WHERE key LIKE 'measure:%' AND value != '' ORDER BY key");
+  const out: Measurement[] = [];
+  for (const r of rows) {
+    try {
+      const m = cleanMeasure(JSON.parse(r.value), r.key.slice(8));
+      if (m) out.push(m);
+    } catch {
+      // skip a broken row
+    }
+  }
+  return out;
+}
+
+export async function saveMeasurement(db: SQLiteDatabase, m: Measurement) {
+  const { date, ...values } = m;
+  await db.runAsync('INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES (?, ?, ?, 1)', [`measure:${date}`, JSON.stringify(values), Date.now()]);
+  changed();
+}
+
+export async function deleteMeasurement(db: SQLiteDatabase, date: string) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES (?, '', ?, 1)", [`measure:${date}`, Date.now()]);
+  changed();
+}
+
+/** Every logged food, oldest first, for exporting. */
+export function allEntries(db: SQLiteDatabase) {
+  return db.getAllAsync<Entry>('SELECT * FROM entries WHERE deleted = 0 ORDER BY date, ts');
+}
+
+// --- Phone-only preferences (reminders, theme, progress photos) ---
 export async function getLocalPref(db: SQLiteDatabase, key: string) {
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM local_prefs WHERE key = ?', [key]);
   return row?.value ?? null;
@@ -471,6 +535,19 @@ export async function getLocalPref(db: SQLiteDatabase, key: string) {
 
 export async function setLocalPref(db: SQLiteDatabase, key: string, value: string) {
   await db.runAsync('INSERT OR REPLACE INTO local_prefs (key, value) VALUES (?, ?)', [key, value]);
+}
+
+/** Progress photos stay on this phone (never backed up), oldest first. */
+export async function listPhotos(db: SQLiteDatabase): Promise<ProgressPhoto[]> {
+  try {
+    return cleanPhotos(JSON.parse((await getLocalPref(db, 'photos')) ?? '[]'));
+  } catch {
+    return [];
+  }
+}
+
+export async function savePhotos(db: SQLiteDatabase, list: ProgressPhoto[]) {
+  await setLocalPref(db, 'photos', JSON.stringify(list));
 }
 
 /** Wins already celebrated (and the last weekly recap seen). */

@@ -20,7 +20,7 @@ import { addEntry, newId, saveProduct, type Product } from '@/db';
 import { scaleMicrosJson } from '@/lib/micros';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
 import { lookupBarcode } from '@/lib/products';
-import { colors, SLOTS, type Slot } from '@/theme';
+import { colors, SLOTS, type Slot, themed } from '@/theme';
 
 type State =
   | { kind: 'scanning' }
@@ -184,7 +184,7 @@ export default function Scan() {
                   {[state.product.brand, state.cached ? 'saved on this phone' : 'from Open Food Facts'].filter(Boolean).join(' · ')}
                 </Text>
                 <View style={s.row}>
-                  <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} keyboardType="decimal-pad" value={grams} onChangeText={setGrams} accessibilityLabel="Grams" />
+                  <TextInput placeholderTextColor={colors.mute} style={[s.input, { flex: 1, minWidth: 0 }]} keyboardType="decimal-pad" value={grams} onChangeText={setGrams} accessibilityLabel="Grams" />
                   <Text style={s.meta}>g</Text>
                   {state.product.serving
                     ? [0.5, 1, 2].map((x) => (
@@ -220,11 +220,11 @@ export default function Scan() {
                     ? `Barcode ${state.barcode} isn't saved on this phone yet. Enter it from the label and it will work offline from now on.`
                     : `Barcode ${state.barcode} isn't in Open Food Facts. Enter it from the label once and the next scan will find it.`}
                 </Text>
-                <TextInput style={[s.input, { marginTop: 12 }]} placeholder="Product name" value={m.name} onChangeText={(v) => setM({ ...m, name: v })} />
+                <TextInput placeholderTextColor={colors.mute} style={[s.input, { marginTop: 12 }]} placeholder="Product name" value={m.name} onChangeText={(v) => setM({ ...m, name: v })} />
                 <Text style={[s.meta, { marginTop: 10 }]}>Per serving, from the label:</Text>
                 <View style={s.grid}>
                   {(['serving', 'kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
-                    <TextInput
+                    <TextInput placeholderTextColor={colors.mute}
                       key={k}
                       style={[s.input, s.cell]}
                       placeholder={k === 'serving' ? 'Serving g' : k === 'kcal' ? 'kcal' : `${k[0].toUpperCase()}${k.slice(1)} g`}
@@ -263,31 +263,33 @@ export default function Scan() {
   );
 }
 
-const s = StyleSheet.create({
-  black: { flex: 1, backgroundColor: '#000' },
-  permission: { flex: 1, alignItems: 'center', paddingHorizontal: 28, backgroundColor: colors.bg },
-  permTitle: { fontSize: 24, fontWeight: '800', color: colors.ink, marginTop: 16 },
-  permText: { color: colors.mute, textAlign: 'center', marginTop: 8, marginBottom: 20, fontSize: 15 },
-  topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16 },
-  round: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  frameWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  frame: { width: '78%', aspectRatio: 1.8, borderWidth: 3, borderColor: colors.white, borderRadius: 18 },
-  frameText: { color: colors.white, marginTop: 16, fontWeight: '600', fontSize: 16, textShadowColor: '#000', textShadowRadius: 6 },
-  sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '75%' },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
-  loading: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 10 },
-  name: { fontSize: 20, fontWeight: '800', color: colors.ink },
-  meta: { color: colors.mute, fontSize: 14, marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink, backgroundColor: colors.bg },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  cell: { flexBasis: '30%', flexGrow: 1 },
-  mult: { width: 46, height: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  multText: { fontWeight: '700', color: colors.ink },
-  totals: { marginTop: 12, color: colors.ink, fontSize: 14 },
-  big: { fontSize: 20, fontWeight: '800' },
-  btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 14, alignSelf: 'stretch', paddingHorizontal: 24 },
-  btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  link: { alignItems: 'center', paddingVertical: 12, marginTop: 4 },
-  linkText: { color: colors.accent, fontWeight: '600', fontSize: 15 },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    black: { flex: 1, backgroundColor: '#000' },
+    permission: { flex: 1, alignItems: 'center', paddingHorizontal: 28, backgroundColor: colors.bg },
+    permTitle: { fontSize: 24, fontWeight: '800', color: colors.ink, marginTop: 16 },
+    permText: { color: colors.mute, textAlign: 'center', marginTop: 8, marginBottom: 20, fontSize: 15 },
+    topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16 },
+    round: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+    frameWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+    frame: { width: '78%', aspectRatio: 1.8, borderWidth: 3, borderColor: colors.white, borderRadius: 18 },
+    frameText: { color: colors.white, marginTop: 16, fontWeight: '600', fontSize: 16, textShadowColor: '#000', textShadowRadius: 6 },
+    sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '75%' },
+    sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
+    loading: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 10 },
+    name: { fontSize: 20, fontWeight: '800', color: colors.ink },
+    meta: { color: colors.mute, fontSize: 14, marginTop: 4 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+    input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink, backgroundColor: colors.bg },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+    cell: { flexBasis: '30%', flexGrow: 1 },
+    mult: { width: 46, height: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+    multText: { fontWeight: '700', color: colors.ink },
+    totals: { marginTop: 12, color: colors.ink, fontSize: 14 },
+    big: { fontSize: 20, fontWeight: '800' },
+    btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 14, alignSelf: 'stretch', paddingHorizontal: 24 },
+    btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    link: { alignItems: 'center', paddingVertical: 12, marginTop: 4 },
+    linkText: { color: colors.accent, fontWeight: '600', fontSize: 15 },
+  }),
+);

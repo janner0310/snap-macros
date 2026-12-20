@@ -14,6 +14,7 @@ import {
   deleteEntry,
   entriesForDate,
   getGoals,
+  getGym,
   getMe,
   getMeals,
   getProfile,
@@ -22,12 +23,14 @@ import {
   getWaterPrefs,
   getWelcome,
   getWinsState,
+  listDayTypes,
   listPendingPhotos,
   loggedDates,
   logItems,
   newId,
   saveMeals,
   saveWinsState,
+  setDayType,
   setWater,
   type Entry,
   type Goals,
@@ -36,6 +39,7 @@ import {
 import { coachLine, fiberGoal, SODIUM_LIMIT } from '@/lib/coach';
 import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, r0, ymd } from '@/lib/dates';
+import { dayGoals, dayTypeFor, type DayType, type GymPrefs } from '@/lib/gym';
 import { greeting, streak, weekStart } from '@/lib/stats';
 import { firstName } from '@/lib/me';
 import { mealName, mealTotals, sameFoods, toItem, type SavedMeal } from '@/lib/meals';
@@ -45,7 +49,7 @@ import { showWeight, type Units } from '@/lib/units';
 import { addWaterMl, DEFAULT_WATER, glassLabel, showWater, type WaterPrefs } from '@/lib/water';
 import { rememberWins, weekLabel, type Recap, type Win } from '@/lib/wins';
 import { loadWins } from '@/lib/winsLoad';
-import { cap, colors, SLOT_COLOR, SLOT_ICON, type Slot } from '@/theme';
+import { cap, colors, SLOT_COLOR, SLOT_ICON, type Slot, themed } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 const MAIN_MEALS: Slot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
@@ -58,7 +62,9 @@ export default function Today() {
   const today = ymd(new Date());
   const [date, setDate] = useState(params.date ?? today);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
+  const [baseGoals, setGoals] = useState<Goals>(DEFAULT_GOALS);
+  const [gym, setGym] = useState<GymPrefs | null>(null);
+  const [dayOverride, setDayOverride] = useState<DayType | null>(null);
   const [pending, setPending] = useState<PendingPhoto[]>([]);
   const [logged, setLogged] = useState<string[]>([]);
   const [supps, setSupps] = useState<Supplement[]>([]);
@@ -104,7 +110,9 @@ export default function Today() {
       await saveWinsState(db, rememberWins(wins.wins, wins.state, wins.data.today));
     }
     setRecap(wins.recap && wins.state?.recap !== wins.recap.week ? { ...wins.recap, units: wins.units } : null);
-    const [wml, wp] = await Promise.all([getWater(db, date), getWaterPrefs(db, profile?.weightKg)]);
+    const [wml, wp, gp, types] = await Promise.all([getWater(db, date), getWaterPrefs(db, profile?.weightKg), getGym(db, profile?.gymDays), listDayTypes(db)]);
+    setGym(gp);
+    setDayOverride(types[date] ?? null);
     setWaterMl(wml);
     setWaterPrefs(wp);
     setUnits(me.units);
@@ -146,6 +154,19 @@ export default function Today() {
   const foodEntries = entries.filter((e) => e.slot !== 'supplement');
   // Foods logged before fiber/sugar/sodium were tracked (or photo guesses without them) aren't counted.
   const unknownExtras = foodEntries.filter((e) => e.fiber == null && e.sodium == null).length;
+  // Training or rest day: the targets shift a little when a training-day boost is set.
+  const scheduled = gym ? dayTypeFor(date, gym) : 'rest';
+  const dayType = dayOverride ?? scheduled;
+  const goals = gym ? dayGoals(baseGoals, gym, dayType) : baseGoals;
+  const dayShift = goals.kcal - baseGoals.kcal;
+  const showDayType = !!gym && (gym.days.length > 0 || dayOverride != null);
+  const flipDay = () => {
+    const next: DayType = dayType === 'train' ? 'rest' : 'train';
+    const ov = next === scheduled ? null : next;
+    setDayOverride(ov);
+    setDayType(db, date, ov);
+  };
+
   const left = goals.kcal - t.kcal;
   const isToday = date === today;
   const loggedSet = new Set(logged);
@@ -295,6 +316,21 @@ export default function Today() {
           </View>
 
           <View style={s.summary}>
+          {showDayType && (
+            <Pressable
+              style={({ pressed }) => [s.dayType, dayType === 'train' ? s.dayTrain : s.dayRest, pressed && { opacity: 0.75 }]}
+              onPress={flipDay}
+              accessibilityRole="button"
+              accessibilityLabel={`${dayType === 'train' ? 'Training day' : 'Rest day'}. Tap to switch to a ${dayType === 'train' ? 'rest' : 'training'} day`}
+            >
+              <Ionicons name={dayType === 'train' ? 'barbell' : 'bed'} size={14} color={dayType === 'train' ? colors.accent : colors.protein} />
+              <Text style={[s.dayTypeText, { color: dayType === 'train' ? colors.accent : colors.protein }]}>
+                {dayType === 'train' ? 'Training day' : 'Rest day'}
+                {dayShift ? ` · ${dayShift > 0 ? '+' : '−'}${Math.abs(dayShift)} kcal` : ''}
+              </Text>
+              <Ionicons name="swap-horizontal" size={14} color={colors.mute} />
+            </Pressable>
+          )}
           {/* Calories */}
           <View style={s.ringRow}>
             <View style={s.side}>
@@ -645,7 +681,7 @@ function Macro({ label, value, goal, color, soft }: { label: string; value: numb
         {r0(value)}
         <Text style={s.macroGoal}> / {r0(goal)} g</Text>
       </Text>
-      <Bar pct={pct} color={color} track="rgba(0,0,0,0.07)" style={{ marginTop: 6 }} />
+      <Bar pct={pct} color={color} track={colors.track} style={{ marginTop: 6 }} />
       <Text style={s.macroLeft}>{rest >= 0 ? `${r0(rest)} g left` : `${r0(-rest)} g over`}</Text>
     </View>
   );
@@ -685,101 +721,107 @@ function QuickBtn({
   );
 }
 
-const s = StyleSheet.create({
-  glasses: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 10 },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.proteinSoft, marginTop: 10, overflow: 'hidden' },
-  trackFill: { height: 6, borderRadius: 3, backgroundColor: colors.protein },
-  waterNote: { color: colors.protein, fontWeight: '700', fontSize: 13, marginTop: 8 },
-  waterBtns: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  waterMinus: { width: 48, height: 44, borderRadius: 12, backgroundColor: colors.proteinSoft, alignItems: 'center', justifyContent: 'center' },
-  waterAdd: { flex: 1, height: 44, borderRadius: 12, backgroundColor: colors.protein, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
-  waterAddText: { color: colors.white, fontWeight: '800', fontSize: 15 },
-  recap: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 14, marginBottom: 14 },
-  recapHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  recapEmoji: { fontSize: 28 },
-  recapTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
-  recapSub: { fontSize: 13, color: colors.mute, marginTop: 1 },
-  recapStats: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  recapStat: { flex: 1, backgroundColor: colors.bg, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
-  recapNum: { fontSize: 17, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
-  recapLabel: { fontSize: 11, color: colors.mute, marginTop: 2, textAlign: 'center' },
-  recapCheer: { fontSize: 14, color: colors.ink, marginTop: 12, lineHeight: 20 },
-  recapBtns: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  recapBtn: { flex: 1, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-  recapBtnMain: { backgroundColor: colors.accent },
-  recapBtnText: { fontSize: 14, fontWeight: '700', color: colors.accent },
-  band: { paddingHorizontal: 16, paddingBottom: 4 },
-  top: { flexDirection: 'row', alignItems: 'center' },
-  hello: { color: colors.mute, fontSize: 14, fontWeight: '600' },
-  dateTitle: { color: colors.ink, fontSize: 24, fontWeight: '800', marginTop: 2 },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, height: 36, borderRadius: 18 },
-  streakText: { color: colors.ink, fontWeight: '800', fontSize: 16 },
-  coach: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, marginTop: 12 },
-  coachAsk: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.white, borderRadius: 12, paddingHorizontal: 8, height: 26 },
-  coachAskText: { color: colors.accent, fontWeight: '700', fontSize: 12 },
-  coachText: { flex: 1, color: colors.accent, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+const s = themed(() =>
+  StyleSheet.create({
+    glasses: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 10 },
+    track: { height: 6, borderRadius: 3, backgroundColor: colors.proteinSoft, marginTop: 10, overflow: 'hidden' },
+    trackFill: { height: 6, borderRadius: 3, backgroundColor: colors.protein },
+    waterNote: { color: colors.protein, fontWeight: '700', fontSize: 13, marginTop: 8 },
+    waterBtns: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    waterMinus: { width: 48, height: 44, borderRadius: 12, backgroundColor: colors.proteinSoft, alignItems: 'center', justifyContent: 'center' },
+    waterAdd: { flex: 1, height: 44, borderRadius: 12, backgroundColor: colors.protein, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+    waterAddText: { color: colors.white, fontWeight: '800', fontSize: 15 },
+    recap: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 14, marginBottom: 14 },
+    recapHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    recapEmoji: { fontSize: 28 },
+    recapTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
+    recapSub: { fontSize: 13, color: colors.mute, marginTop: 1 },
+    recapStats: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    recapStat: { flex: 1, backgroundColor: colors.bg, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
+    recapNum: { fontSize: 17, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+    recapLabel: { fontSize: 11, color: colors.mute, marginTop: 2, textAlign: 'center' },
+    recapCheer: { fontSize: 14, color: colors.ink, marginTop: 12, lineHeight: 20 },
+    recapBtns: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    recapBtn: { flex: 1, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+    recapBtnMain: { backgroundColor: colors.accent },
+    recapBtnText: { fontSize: 14, fontWeight: '700', color: colors.accent },
+    band: { paddingHorizontal: 16, paddingBottom: 4 },
+    top: { flexDirection: 'row', alignItems: 'center' },
+    hello: { color: colors.mute, fontSize: 14, fontWeight: '600' },
+    dateTitle: { color: colors.ink, fontSize: 24, fontWeight: '800', marginTop: 2 },
+    streak: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, height: 36, borderRadius: 18 },
+    streakText: { color: colors.ink, fontWeight: '800', fontSize: 16 },
+    coach: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, marginTop: 12 },
+    coachAsk: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.card, borderRadius: 12, paddingHorizontal: 8, height: 26 },
+    coachAskText: { color: colors.accent, fontWeight: '700', fontSize: 12 },
+    coachText: { flex: 1, color: colors.accent, fontSize: 14, fontWeight: '600', lineHeight: 20 },
 
-  week: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 2 },
-  weekArrow: { width: 22, alignItems: 'center' },
-  day: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 14 },
-  daySel: { backgroundColor: colors.accent },
-  dayLetter: { color: colors.mute, fontSize: 12, fontWeight: '600' },
-  dayNum: { color: colors.ink, fontSize: 16, fontWeight: '800', marginTop: 2 },
-  dot: { width: 5, height: 5, borderRadius: 3, marginTop: 3, backgroundColor: 'transparent' },
+    week: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 2 },
+    weekArrow: { width: 22, alignItems: 'center' },
+    day: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 14 },
+    daySel: { backgroundColor: colors.accent },
+    dayLetter: { color: colors.mute, fontSize: 12, fontWeight: '600' },
+    dayNum: { color: colors.ink, fontSize: 16, fontWeight: '800', marginTop: 2 },
+    dot: { width: 5, height: 5, borderRadius: 3, marginTop: 3, backgroundColor: 'transparent' },
 
-  summary: { backgroundColor: colors.card, borderRadius: 20, padding: 14, marginTop: 14, borderWidth: 1, borderColor: colors.line },
-  ringRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  side: { flex: 1, alignItems: 'center' },
-  sideNum: { color: colors.ink, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  sideLabel: { color: colors.mute, fontSize: 13 },
-  ringNum: { color: colors.ink, fontSize: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  ringLabel: { color: colors.mute, fontSize: 13, fontWeight: '600' },
+    summary: { backgroundColor: colors.card, borderRadius: 20, padding: 14, marginTop: 14, borderWidth: 1, borderColor: colors.line },
+    ringRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    side: { flex: 1, alignItems: 'center' },
+    sideNum: { color: colors.ink, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    sideLabel: { color: colors.mute, fontSize: 13 },
+    ringNum: { color: colors.ink, fontSize: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    ringLabel: { color: colors.mute, fontSize: 13, fontWeight: '600' },
 
-  macros: { flexDirection: 'row', gap: 8, marginTop: 16 },
-  macro: { flex: 1, backgroundColor: colors.bg, borderRadius: 14, padding: 10 },
-  macroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  macroLabel: { color: colors.mute, fontSize: 12, fontWeight: '700' },
-  macroVal: { color: colors.ink, fontSize: 18, fontWeight: '800', marginTop: 2 },
-  macroGoal: { fontSize: 12, fontWeight: '600', color: colors.mute },
-  macroLeft: { color: colors.mute, fontSize: 11, marginTop: 4 },
-  extras: { flexDirection: 'row', gap: 8, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line },
-  extra: { flex: 1, paddingHorizontal: 4 },
-  extraLabel: { color: colors.mute, fontSize: 11, fontWeight: '700' },
-  extraVal: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
-  extrasNote: { color: colors.mute, fontSize: 11, marginTop: 8, textAlign: 'center' },
-  pressed: { opacity: 0.8, transform: [{ scale: 0.94 }] },
-  empty: { alignItems: 'center', paddingVertical: 10 },
-  emptyEmoji: { fontSize: 34, marginBottom: 4 },
+    macros: { flexDirection: 'row', gap: 8, marginTop: 16 },
+    macro: { flex: 1, backgroundColor: colors.bg, borderRadius: 14, padding: 10 },
+    macroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    macroLabel: { color: colors.mute, fontSize: 12, fontWeight: '700' },
+    macroVal: { color: colors.ink, fontSize: 18, fontWeight: '800', marginTop: 2 },
+    macroGoal: { fontSize: 12, fontWeight: '600', color: colors.mute },
+    macroLeft: { color: colors.mute, fontSize: 11, marginTop: 4 },
+    extras: { flexDirection: 'row', gap: 8, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line },
+    extra: { flex: 1, paddingHorizontal: 4 },
+    extraLabel: { color: colors.mute, fontSize: 11, fontWeight: '700' },
+    extraVal: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
+    extrasNote: { color: colors.mute, fontSize: 11, marginTop: 8, textAlign: 'center' },
+    pressed: { opacity: 0.8, transform: [{ scale: 0.94 }] },
+    empty: { alignItems: 'center', paddingVertical: 10 },
+    emptyEmoji: { fontSize: 34, marginBottom: 4 },
 
-  body: { padding: 16 },
-  pending: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.note, borderRadius: 14, padding: 14, marginBottom: 14 },
-  pendingText: { flex: 1, color: colors.ink, fontWeight: '600' },
+    body: { padding: 16 },
+    pending: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.note, borderRadius: 14, padding: 14, marginBottom: 14 },
+    pendingText: { flex: 1, color: colors.ink, fontWeight: '600' },
 
-  quick: { flexDirection: 'row', gap: 10, marginBottom: 20 },
-  qBtn: { flex: 1, height: 84, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  qOutlined: { borderWidth: 1, borderColor: colors.line },
-  qText: { fontWeight: '700', fontSize: 14 },
+    quick: { flexDirection: 'row', gap: 10, marginBottom: 20 },
+    qBtn: { flex: 1, height: 84, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6 },
+    qOutlined: { borderWidth: 1, borderColor: colors.line },
+    qText: { fontWeight: '700', fontSize: 14 },
 
-  setup: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.accentSoft, borderRadius: 16, padding: 14, marginBottom: 16 },
-  setupIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  setupTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
-  setupText: { fontSize: 13, color: colors.mute, marginTop: 2 },
-  section: { fontSize: 18, fontWeight: '800', color: colors.ink, marginBottom: 10 },
-  meal: { backgroundColor: colors.card, borderRadius: 18, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: colors.line },
-  mealHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  mealIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  mealName: { fontSize: 16, fontWeight: '800', color: colors.ink },
-  mealMeta: { fontSize: 13, color: colors.mute, marginTop: 1 },
-  manage: { backgroundColor: SLOT_COLOR.supplement.bg, borderRadius: 16, paddingHorizontal: 12, height: 32, justifyContent: 'center' },
-  manageText: { color: SLOT_COLOR.supplement.fg, fontWeight: '700', fontSize: 13 },
-  mealSave: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
-  repeat: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, padding: 10 },
-  repeatTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  mealAdd: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: colors.line },
-  itemTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  itemName: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  itemMeta: { fontSize: 12, color: colors.mute, marginTop: 2 },
-  itemKcal: { fontSize: 16, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
-  hint: { color: colors.mute, textAlign: 'center', marginTop: 6, paddingHorizontal: 20 },
-});
+    setup: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.accentSoft, borderRadius: 16, padding: 14, marginBottom: 16 },
+    setupIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+    setupTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
+    setupText: { fontSize: 13, color: colors.mute, marginTop: 2 },
+    section: { fontSize: 18, fontWeight: '800', color: colors.ink, marginBottom: 10 },
+    meal: { backgroundColor: colors.card, borderRadius: 18, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: colors.line },
+    mealHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    mealIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+    mealName: { fontSize: 16, fontWeight: '800', color: colors.ink },
+    mealMeta: { fontSize: 13, color: colors.mute, marginTop: 1 },
+    manage: { backgroundColor: SLOT_COLOR.supplement.bg, borderRadius: 16, paddingHorizontal: 12, height: 32, justifyContent: 'center' },
+    manageText: { color: SLOT_COLOR.supplement.fg, fontWeight: '700', fontSize: 13 },
+    mealSave: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
+    repeat: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, padding: 10 },
+    repeatTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
+    mealAdd: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+    item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: colors.line },
+    itemTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+    itemName: { fontSize: 15, fontWeight: '600', color: colors.ink },
+    itemMeta: { fontSize: 12, color: colors.mute, marginTop: 2 },
+    itemKcal: { fontSize: 16, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+    hint: { color: colors.mute, textAlign: 'center', marginTop: 6, paddingHorizontal: 20 },
+    dayType: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingHorizontal: 12, height: 30, borderRadius: 15, marginBottom: 10 },
+    dayTrain: { backgroundColor: colors.accentSoft },
+    dayRest: { backgroundColor: colors.proteinSoft },
+    dayTypeText: { fontSize: 13, fontWeight: '700' },
+  }),
+);

@@ -7,7 +7,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, Vie
 import { getMe, getProfile, getWaterPrefs, saveWaterPrefs } from '@/db';
 import type { Units } from '@/lib/units';
 import { glassLabel, glassSizes, showWater, WATER_MAX, WATER_MIN, WATER_STEP, waterGoalFor, type WaterPrefs } from '@/lib/water';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 export default function WaterSettings() {
   const db = useSQLiteContext();
@@ -88,20 +88,22 @@ export default function WaterSettings() {
   );
 }
 
-const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 40, backgroundColor: colors.bg, flexGrow: 1 },
-  section: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 6, marginBottom: 8 },
-  card: { backgroundColor: colors.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.line, marginBottom: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  label: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  small: { fontSize: 12.5, color: colors.mute, marginTop: 2, lineHeight: 18 },
-  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, marginVertical: 14 },
-  stepBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.proteinSoft, alignItems: 'center', justifyContent: 'center' },
-  goal: { fontSize: 28, fontWeight: '800', color: colors.ink, minWidth: 110, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
-  chip: { paddingHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.protein, borderColor: colors.protein },
-  chipText: { fontWeight: '700', color: colors.ink },
-  btn: { backgroundColor: colors.accent, borderRadius: 14, height: 50, alignItems: 'center', justifyContent: 'center' },
-  btnText: { color: colors.white, fontSize: 16, fontWeight: '800' },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    page: { padding: 16, paddingBottom: 40, backgroundColor: colors.bg, flexGrow: 1 },
+    section: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 6, marginBottom: 8 },
+    card: { backgroundColor: colors.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.line, marginBottom: 14 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    label: { fontSize: 15, fontWeight: '700', color: colors.ink },
+    small: { fontSize: 12.5, color: colors.mute, marginTop: 2, lineHeight: 18 },
+    stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, marginVertical: 14 },
+    stepBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.proteinSoft, alignItems: 'center', justifyContent: 'center' },
+    goal: { fontSize: 28, fontWeight: '800', color: colors.ink, minWidth: 110, textAlign: 'center', fontVariant: ['tabular-nums'] },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
+    chip: { paddingHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' },
+    chipOn: { backgroundColor: colors.protein, borderColor: colors.protein },
+    chipText: { fontWeight: '700', color: colors.ink },
+    btn: { backgroundColor: colors.accent, borderRadius: 14, height: 50, alignItems: 'center', justifyContent: 'center' },
+    btnText: { color: colors.white, fontSize: 16, fontWeight: '800' },
+  }),
+);

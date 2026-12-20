@@ -1,4 +1,4 @@
-// Account rows for Reminders and the water goal.
+// Account rows: Settings, body tracking, Reminders and the water goal.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -9,7 +9,7 @@ import { remindersSupported } from '@/lib/notify';
 import { KINDS } from '@/lib/reminders';
 import { getReminders } from '@/lib/remindersLoad';
 import { showWater } from '@/lib/water';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 export function HabitLinks() {
   const db = useSQLiteContext();
@@ -33,6 +33,10 @@ export function HabitLinks() {
 
   return (
     <View style={s.card}>
+      <Row icon="settings" color={colors.ink} bg={colors.bg} title="Settings" detail="Theme, units, gym days" onPress={() => router.push('/settings')} />
+      <View style={s.divider} />
+      <Row icon="body" color={colors.fat} bg={colors.fatSoft} title="Body" detail="Measurements, photos" onPress={() => router.push('/body')} />
+      <View style={s.divider} />
       <Row
         icon="notifications"
         color={colors.accent}
@@ -62,11 +66,13 @@ function Row({ icon, color, bg, title, detail, onPress }: { icon: IconName; colo
   );
 }
 
-const s = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, paddingVertical: 4, marginBottom: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  icon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink },
-  detail: { fontSize: 14, color: colors.mute },
-  divider: { height: 1, backgroundColor: colors.line },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, paddingVertical: 4, marginBottom: 14 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+    icon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+    title: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink },
+    detail: { fontSize: 14, color: colors.mute },
+    divider: { height: 1, backgroundColor: colors.line },
+  }),
+);
