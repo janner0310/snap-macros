@@ -18,6 +18,8 @@ import {
   getMeals,
   getProfile,
   getSupplements,
+  getWater,
+  getWaterPrefs,
   getWelcome,
   getWinsState,
   listPendingPhotos,
@@ -26,6 +28,7 @@ import {
   newId,
   saveMeals,
   saveWinsState,
+  setWater,
   type Entry,
   type Goals,
   type PendingPhoto,
@@ -39,6 +42,7 @@ import { mealName, mealTotals, sameFoods, toItem, type SavedMeal } from '@/lib/m
 import { doseGrams, doseText, supplementLabel, type Supplement } from '@/lib/supplements';
 import { useSyncStatus } from '@/lib/sync';
 import { showWeight, type Units } from '@/lib/units';
+import { addWaterMl, DEFAULT_WATER, glassLabel, showWater, type WaterPrefs } from '@/lib/water';
 import { rememberWins, weekLabel, type Recap, type Win } from '@/lib/wins';
 import { loadWins } from '@/lib/winsLoad';
 import { cap, colors, SLOT_COLOR, SLOT_ICON, type Slot } from '@/theme';
@@ -67,6 +71,10 @@ export default function Today() {
   const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
   // A newly earned win to celebrate (once), and last week's recap until it's dismissed.
   const [celebrate, setCelebrate] = useState<{ win: Win; more: number; line: string } | null>(null);
+  const [water, setWaterMl] = useState(0);
+  const [waterPrefs, setWaterPrefs] = useState<WaterPrefs>(DEFAULT_WATER);
+  const [units, setUnits] = useState<Units>('metric');
+  const [waterNote, setWaterNote] = useState<string | null>(null);
   const [recap, setRecap] = useState<(Recap & { units: Units }) | null>(null);
 
   // Opening Today from the Progress screen jumps to that day (`at` makes each tap count, even for the same day).
@@ -96,6 +104,10 @@ export default function Today() {
       await saveWinsState(db, rememberWins(wins.wins, wins.state, wins.data.today));
     }
     setRecap(wins.recap && wins.state?.recap !== wins.recap.week ? { ...wins.recap, units: wins.units } : null);
+    const [wml, wp] = await Promise.all([getWater(db, date), getWaterPrefs(db, profile?.weightKg)]);
+    setWaterMl(wml);
+    setWaterPrefs(wp);
+    setUnits(me.units);
     setName(firstName(me.name));
     setSetup(profile ? null : welcome === null ? 'welcome' : welcome === 'seen' ? 'finish' : null);
     setSupps(sp);
@@ -199,6 +211,18 @@ export default function Today() {
     router.push({ pathname, params: slot ? { date, slot } : { date } });
   // Snap meal goes straight to the camera.
   const snap = () => router.push({ pathname: '/photo', params: { date, camera: '1' } });
+
+  /** Add a glass (or take one back), and cheer once the goal is reached. */
+  const sip = async (delta: number) => {
+    const next = addWaterMl(water, delta);
+    setWaterMl(next);
+    const reached = water < waterPrefs.goalMl && next >= waterPrefs.goalMl;
+    setWaterNote(reached ? 'Water goal reached! Nice work staying hydrated 💧' : null);
+    await setWater(db, date, next);
+    if (reached) load(); // a water win may be waiting to be celebrated
+  };
+  const glasses = Math.min(12, Math.max(1, Math.round(waterPrefs.goalMl / waterPrefs.glassMl)));
+  const glassesFull = Math.min(glasses, Math.floor(water / waterPrefs.glassMl + 1e-6));
 
   const dismissRecap = async () => {
     if (!recap) return;
@@ -464,6 +488,48 @@ export default function Today() {
               </View>
             );
           })}
+          {/* Water */}
+          <View style={s.meal}>
+            <View style={s.mealHead}>
+              <View style={[s.mealIcon, { backgroundColor: colors.proteinSoft }]}>
+                <Ionicons name="water" size={20} color={colors.protein} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.mealName}>Water</Text>
+                <Text style={s.mealMeta}>
+                  {showWater(water, units)} of {showWater(waterPrefs.goalMl, units)}
+                  {water >= waterPrefs.goalMl ? ' ✓' : ''}
+                </Text>
+              </View>
+              <Pressable style={({ pressed }) => [s.manage, { backgroundColor: colors.proteinSoft }, pressed && s.pressed]} onPress={() => router.push('/water')} accessibilityLabel="Water goal and glass size">
+                <Text style={[s.manageText, { color: colors.protein }]}>Goal</Text>
+              </Pressable>
+            </View>
+            <View style={s.glasses} accessibilityLabel={`${glassesFull} of ${glasses} glasses`}>
+              {Array.from({ length: glasses }, (_, i) => (
+                <Ionicons key={i} name={i < glassesFull ? 'water' : 'water-outline'} size={22} color={i < glassesFull ? colors.protein : colors.line} />
+              ))}
+            </View>
+            <View style={s.track}>
+              <View style={[s.trackFill, { width: `${Math.min(100, (water / waterPrefs.goalMl) * 100)}%` }]} />
+            </View>
+            {waterNote && <Text style={s.waterNote}>{waterNote}</Text>}
+            <View style={s.waterBtns}>
+              <Pressable
+                style={({ pressed }) => [s.waterMinus, water <= 0 && { opacity: 0.4 }, pressed && s.pressed]}
+                disabled={water <= 0}
+                onPress={() => sip(-waterPrefs.glassMl)}
+                accessibilityLabel="Remove a glass"
+              >
+                <Ionicons name="remove" size={20} color={colors.protein} />
+              </Pressable>
+              <Pressable style={({ pressed }) => [s.waterAdd, pressed && s.pressed]} onPress={() => sip(waterPrefs.glassMl)} accessibilityRole="button">
+                <Ionicons name="add" size={20} color={colors.white} />
+                <Text style={s.waterAddText}>{glassLabel(waterPrefs.glassMl, units)}</Text>
+              </Pressable>
+            </View>
+          </View>
+
           {/* Supplements checklist */}
           <View style={s.meal}>
             <View style={s.mealHead}>
@@ -620,6 +686,14 @@ function QuickBtn({
 }
 
 const s = StyleSheet.create({
+  glasses: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 10 },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.proteinSoft, marginTop: 10, overflow: 'hidden' },
+  trackFill: { height: 6, borderRadius: 3, backgroundColor: colors.protein },
+  waterNote: { color: colors.protein, fontWeight: '700', fontSize: 13, marginTop: 8 },
+  waterBtns: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  waterMinus: { width: 48, height: 44, borderRadius: 12, backgroundColor: colors.proteinSoft, alignItems: 'center', justifyContent: 'center' },
+  waterAdd: { flex: 1, height: 44, borderRadius: 12, backgroundColor: colors.protein, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+  waterAddText: { color: colors.white, fontWeight: '800', fontSize: 15 },
   recap: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 14, marginBottom: 14 },
   recapHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   recapEmoji: { fontSize: 28 },

@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
+import { ReminderManager } from '@/components/ReminderManager';
 import { SyncManager } from '@/components/SyncManager';
 import { migrate } from '@/db';
 import { colors } from '@/theme';
@@ -15,6 +16,7 @@ export default function RootLayout() {
     <SQLiteProvider databaseName="snapmacros.db" onInit={migrate}>
       <StatusBar style="dark" />
       <SyncManager />
+      <ReminderManager />
       <Stack screenOptions={{ headerTintColor: colors.ink, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="add" options={{ title: 'Add food', presentation: 'modal' }} />
@@ -22,6 +24,8 @@ export default function RootLayout() {
         <Stack.Screen name="photo" options={{ title: 'Photo', presentation: 'modal' }} />
         <Stack.Screen name="entry" options={{ title: 'Food details', presentation: 'modal' }} />
         <Stack.Screen name="supplements" options={{ title: 'My supplements', presentation: 'modal' }} />
+        <Stack.Screen name="water" options={{ title: 'Water', presentation: 'modal' }} />
+        <Stack.Screen name="reminders" options={{ title: 'Reminders', presentation: 'modal' }} />
         <Stack.Screen name="wins" options={{ title: 'Your wins', presentation: 'modal' }} />
         <Stack.Screen name="plan" options={{ title: 'Your plan', presentation: 'modal' }} />
         <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />

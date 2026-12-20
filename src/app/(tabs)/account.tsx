@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AboutYou } from '@/components/AboutYou';
+import { HabitLinks } from '@/components/HabitLinks';
 import { signInWithGoogle } from '@/lib/googleAuth';
 import { cloudConfigured, supabase } from '@/lib/supabase';
 import { syncNow, useSyncStatus } from '@/lib/sync';
@@ -29,6 +30,7 @@ export default function Account() {
     return (
       <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
         <AboutYou />
+        <HabitLinks />
         <Ionicons name="cloud-outline" size={48} color={colors.accent} />
         <Text style={s.title}>Cloud backup isn&apos;t set up</Text>
         <Text style={s.body}>Your log is saved on this phone. To back it up and sync it across phones:</Text>
@@ -96,6 +98,7 @@ export default function Account() {
     return (
       <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
         <AboutYou />
+        <HabitLinks />
         <Ionicons name="cloud-upload-outline" size={48} color={colors.accent} />
         <Text style={s.title}>Back up your log</Text>
         <Text style={s.body}>Sign in to back up your food log, goals and scanned products, and sync them across your phones.</Text>
@@ -158,6 +161,7 @@ export default function Account() {
   return (
     <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       <AboutYou />
+      <HabitLinks />
       <Ionicons name={sync.state === 'error' ? 'cloud-offline' : 'cloud-done'} size={48} color={sync.state === 'error' ? colors.over : colors.accent} />
       <Text style={s.title}>Cloud backup is on</Text>
       <Text style={s.body}>Signed in as {sync.email}</Text>

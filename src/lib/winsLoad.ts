@@ -1,6 +1,6 @@
 // Gathers everything Wins needs from the database in one go (Today, Progress and the Wins screen).
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { getGoals, getMe, getProfile, getWinsState, listWeighIns, loggedDates, totalsBetween } from '@/db';
+import { getGoals, getMe, getProfile, getWaterPrefs, getWinsState, listWater, listWeighIns, loggedDates, totalsBetween } from '@/db';
 import { ymd } from '@/lib/dates';
 import { firstName, whyPhrase } from '@/lib/me';
 import { computeWins, newWins, nextWin, personalBests, proudLine, weeklyRecap, type WinData } from '@/lib/wins';
@@ -15,8 +15,9 @@ export async function loadWins(db: SQLiteDatabase) {
     getMe(db),
     getWinsState(db),
   ]);
-  const days = await totalsBetween(db, logged.at(-1) ?? today, today);
-  const data: WinData = { today, logged, days, goals, weighIns, profile, units: me.units };
+  const [days, water, waterPrefs] = await Promise.all([totalsBetween(db, logged.at(-1) ?? today, today), listWater(db), getWaterPrefs(db, profile?.weightKg)]);
+  const waterDays = water.filter((w) => w.ml >= waterPrefs.goalMl).map((w) => w.date);
+  const data: WinData = { today, logged, days, goals, weighIns, profile, units: me.units, waterDays };
   const wins = computeWins(data, state);
   return {
     data,

@@ -1,7 +1,7 @@
 // The AI coach: gathers a short summary of the user's log, goals and supplements,
 // and sends it with the conversation to the AI model.
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { entriesForDate, getGoals, getMe, getProfile, getSupplements, listWeighIns, totalsBetween, type Entry, type Goals } from '@/db';
+import { entriesForDate, getGoals, getMe, getProfile, getSupplements, getWater, getWaterPrefs, listWeighIns, totalsBetween, type Entry, type Goals } from '@/db';
 import { chat, type ChatOutcome, type ChatTurn } from '@/lib/ai';
 import { addDays, monthYear, ymd } from '@/lib/dates';
 import { firstName, WHYS, type Me } from '@/lib/me';
@@ -19,6 +19,8 @@ export type CoachData = {
   supplements: Supplement[];
   /** Name, units and motivation from the welcome flow. */
   me?: Me;
+  /** Water today and the daily goal (ml). */
+  water?: { ml: number; goalMl: number };
 };
 
 const r = (x: number) => Math.round(x).toLocaleString('en-US');
@@ -100,6 +102,7 @@ export function describeData(d: CoachData): string {
         '.',
     );
   }
+  if (d.water) lines.push(`Water today: ${r(d.water.ml)} ml of a ${r(d.water.goalMl)} ml goal.`);
   return lines.join('\n');
 }
 
@@ -132,7 +135,8 @@ export async function loadCoachData(db: SQLiteDatabase): Promise<CoachData> {
     getSupplements(db),
     getMe(db),
   ]);
-  return { now, goals, today, week, profile, weights, supplements, me };
+  const [ml, wp] = await Promise.all([getWater(db, day), getWaterPrefs(db, profile?.weightKg)]);
+  return { now, goals, today, week, profile, weights, supplements, me, water: { ml, goalMl: wp.goalMl } };
 }
 
 /** Ask the coach. `turns` is the whole conversation; the last turn is the user's new message. */

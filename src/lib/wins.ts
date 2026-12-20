@@ -19,6 +19,8 @@ export type WinData = {
   weighIns: WeighIn[];
   profile: Profile | null;
   units: Units;
+  /** Days the water goal was reached (any order). */
+  waterDays?: string[];
 };
 
 export type Win = {
@@ -210,6 +212,14 @@ export function computeWins(d: WinData, state?: WinsState | null): Win[] {
   );
   add({ id: 'target_30', group: 'habits', emoji: '🧭', title: '30 days on calorie target', body: '30 days within your calorie target. You know your numbers.', rank: 9 }, countReach(tDays, 30), (l) =>
     `${plural(l, 'more day')} to go`,
+  );
+  const wDays = uniqAsc(d.waterDays ?? []);
+  const wNow = currentRun(new Set(wDays), d.today);
+  add({ id: 'water_1', group: 'habits', emoji: '💧', title: 'Water goal hit', body: 'You reached your water goal. Hydration helps every workout.', rank: 2 }, countReach(wDays, 1), () => 'Reach your water goal once');
+  add(
+    { id: 'water_7', group: 'habits', emoji: '🌊', title: 'Water goal 7 days in a row', body: 'A full week of hitting your water goal. Well hydrated!', rank: 6 },
+    { ...runReach(wDays, 7), have: Math.min(wNow, 7) },
+    () => (wNow > 0 ? `${plural(7 - wNow, 'more day')} in a row` : 'Hit your water goal 7 days in a row'),
   );
   return out;
 }

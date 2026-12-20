@@ -4,6 +4,7 @@ import { cleanMeals, type SavedMeal } from '@/lib/meals';
 import { cleanMe, type Me } from '@/lib/me';
 import { scaleMicrosJson } from '@/lib/micros';
 import { cleanList, type Supplement } from '@/lib/supplements';
+import { cleanWaterPrefs, type WaterPrefs } from '@/lib/water';
 import { cleanWinsState, type WinsState } from '@/lib/wins';
 import type { Slot } from '@/theme';
 
@@ -52,7 +53,7 @@ export type Product = {
 /** A meal photo taken offline, waiting to be analyzed when the phone is back online. */
 export type PendingPhoto = { id: string; fileUri: string; date: string; slot: string; ts: number };
 
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 
 // --- Change notifications (cloud sync listens to these to back up soon after an edit) ---
 type Listener = () => void;
@@ -156,6 +157,11 @@ export async function migrate(db: SQLiteDatabase) {
       ALTER TABLE products ADD COLUMN micros TEXT;
     `);
     v = 6;
+  }
+  if (v === 6) {
+    // Preferences that belong to this phone only (reminders), never synced.
+    await db.execAsync('CREATE TABLE IF NOT EXISTS local_prefs (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);');
+    v = 7;
   }
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }
@@ -421,6 +427,50 @@ export async function setWelcome(db: SQLiteDatabase, v: Exclude<WelcomeState, nu
   if (v === 'seen' && (await getWelcome(db)) === 'done') return;
   await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('welcome', ?, ?, 1)", [v, Date.now()]);
   changed();
+}
+
+// --- Water ---
+// One synced settings row per day under 'water:YYYY-MM-DD' (ml), and the goal under 'water'.
+
+export async function getWater(db: SQLiteDatabase, date: string) {
+  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', [`water:${date}`]);
+  const ml = parseFloat(row?.value ?? '');
+  return Number.isFinite(ml) && ml > 0 ? ml : 0;
+}
+
+export async function setWater(db: SQLiteDatabase, date: string, ml: number) {
+  await db.runAsync('INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES (?, ?, ?, 1)', [`water:${date}`, String(Math.max(0, Math.round(ml))), Date.now()]);
+  changed();
+}
+
+/** Water per day, oldest first (days with none are left out). */
+export async function listWater(db: SQLiteDatabase): Promise<{ date: string; ml: number }[]> {
+  const rows = await db.getAllAsync<{ key: string; value: string }>("SELECT key, value FROM settings WHERE key LIKE 'water:%' ORDER BY key");
+  return rows.map((r) => ({ date: r.key.slice(6), ml: parseFloat(r.value) })).filter((r) => Number.isFinite(r.ml) && r.ml > 0);
+}
+
+export async function getWaterPrefs(db: SQLiteDatabase, weightKg?: number | null): Promise<WaterPrefs> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'water'");
+  try {
+    return cleanWaterPrefs(row?.value ? JSON.parse(row.value) : null, weightKg);
+  } catch {
+    return cleanWaterPrefs(null, weightKg);
+  }
+}
+
+export async function saveWaterPrefs(db: SQLiteDatabase, p: WaterPrefs) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('water', ?, ?, 1)", [JSON.stringify(p), Date.now()]);
+  changed();
+}
+
+// --- Phone-only preferences (reminders) ---
+export async function getLocalPref(db: SQLiteDatabase, key: string) {
+  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM local_prefs WHERE key = ?', [key]);
+  return row?.value ?? null;
+}
+
+export async function setLocalPref(db: SQLiteDatabase, key: string, value: string) {
+  await db.runAsync('INSERT OR REPLACE INTO local_prefs (key, value) VALUES (?, ?)', [key, value]);
 }
 
 /** Wins already celebrated (and the last weekly recap seen). */
