@@ -1,9 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AboutYou } from '@/components/AboutYou';
+import { AuthForm } from '@/components/AuthForm';
 import { HabitLinks } from '@/components/HabitLinks';
+import { confirmDestructive } from '@/lib/confirm';
 import { signInWithGoogle } from '@/lib/googleAuth';
 import { cloudConfigured, supabase } from '@/lib/supabase';
 import { syncNow, useSyncStatus } from '@/lib/sync';
@@ -20,11 +23,21 @@ const ago = (t: number | null) => {
 export default function Account() {
   const db = useSQLiteContext();
   const sync = useSyncStatus();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // Which sign-in methods this account has (to offer Change password for email accounts).
+  const [providers, setProviders] = useState<string[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    supabase?.auth.getSession().then(({ data }) => {
+      if (alive) setProviders((data.session?.user.app_metadata.providers as string[] | undefined) ?? []);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [sync.email]);
 
   if (!cloudConfigured || !supabase) {
     return (
@@ -32,42 +45,21 @@ export default function Account() {
         <AboutYou />
         <HabitLinks />
         <Ionicons name="cloud-outline" size={48} color={colors.accent} />
-        <Text style={s.title}>Cloud backup isn&apos;t set up</Text>
-        <Text style={s.body}>Your log is saved on this phone. To back it up and sync it across phones:</Text>
-        <Text style={s.step}>1. Create a free project at supabase.com.</Text>
-        <Text style={s.step}>2. In its SQL Editor, run the script in supabase/schema.sql from this project.</Text>
-        <Text style={s.step}>3. Add the project URL and publishable key to .env.local (see .env.example), then restart Expo.</Text>
+        <Text style={s.title}>Cloud backup isn&apos;t available</Text>
+        <Text style={s.body}>Your log is saved on this phone and keeps working offline.</Text>
+        {__DEV__ && (
+          <>
+            <Text style={s.body}>For developers, to turn on backup and sync:</Text>
+            <Text style={s.step}>1. Create a free project at supabase.com.</Text>
+            <Text style={s.step}>2. In its SQL Editor, run the script in supabase/schema.sql from this project.</Text>
+            <Text style={s.step}>3. Add the project URL and publishable key to .env.local (see .env.example), then restart Expo. For a cloud build, also run: npx eas-cli env:push --path .env.local</Text>
+          </>
+        )}
       </ScrollView>
     );
   }
 
   const client = supabase;
-
-  const auth = async (mode: 'in' | 'up') => {
-    const e = email.trim();
-    if (!e || password.length < 6) {
-      setNote('Enter your email and a password of at least 6 characters.');
-      return;
-    }
-    setBusy(true);
-    setNote(null);
-    try {
-      if (mode === 'in') {
-        const { error } = await client.auth.signInWithPassword({ email: e, password });
-        if (error) setNote(error.message);
-        else setPassword('');
-      } else {
-        const { data, error } = await client.auth.signUp({ email: e, password });
-        if (error) setNote(error.message);
-        else if (!data.session) setNote('Account created. Check your email to confirm it, then sign in here.');
-        else setPassword('');
-      }
-    } catch {
-      setNote("Couldn't reach the server. Check your connection and try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const google = async () => {
     setGoogleBusy(true);
@@ -94,6 +86,34 @@ export default function Account() {
     ]);
   };
 
+  const deleteAccount = () =>
+    confirmDestructive(
+      'Delete your account?',
+      'This deletes your Snap Macros account and everything backed up to the cloud. It can’t be undone. Your log stays on this phone, and you can make a new account later.',
+      'Delete account',
+      async () => {
+        setDeleting(true);
+        setNote(null);
+        try {
+          const { error } = await client.rpc('delete_my_account');
+          if (error) {
+            setNote(
+              /delete_my_account|function|PGRST202/i.test(error.message + (error.code ?? ''))
+                ? 'Account deletion isn’t set up on the server yet. Run supabase/schema.sql again in the Supabase SQL Editor, then try again.'
+                : `Couldn’t delete the account: ${error.message}`,
+            );
+            return;
+          }
+          await client.auth.signOut({ scope: 'local' });
+          setNote('Your account and cloud backup are deleted. Your log is still on this phone.');
+        } catch {
+          setNote("Couldn't reach the server. Check your connection and try again.");
+        } finally {
+          setDeleting(false);
+        }
+      },
+    );
+
   if (sync.state === 'signed_out' || !sync.email) {
     return (
       <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
@@ -103,8 +123,8 @@ export default function Account() {
         <Text style={s.title}>Back up your log</Text>
         <Text style={s.body}>Sign in to back up your food log, goals and scanned products, and sync them across your phones.</Text>
         <Pressable
-          style={[s.btn, s.google, (busy || googleBusy) && { opacity: 0.5 }]}
-          disabled={busy || googleBusy}
+          style={[s.btn, s.google, googleBusy && { opacity: 0.5 }]}
+          disabled={googleBusy}
           onPress={google}
           accessibilityRole="button"
           accessibilityLabel="Continue with Google">
@@ -122,28 +142,13 @@ export default function Account() {
           <Text style={s.orText}>or use email</Text>
           <View style={s.orLine} />
         </View>
-        <TextInput placeholderTextColor={colors.mute}
-          style={s.input}
-          placeholder="Email"
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          value={email}
-          onChangeText={setEmail}
-        />
-        <TextInput placeholderTextColor={colors.mute} style={s.input} placeholder="Password" secureTextEntry autoComplete="password" value={password} onChangeText={setPassword} />
+        <AuthForm disabled={googleBusy} />
         {note && <Text style={s.note}>{note}</Text>}
       {sync.needsSchemaUpdate && (
         <Text style={s.note}>
           Your cloud database needs an update to back up fiber, sugar and sodium. Run supabase/schema.sql again in the Supabase SQL Editor. Everything else is backing up normally.
         </Text>
       )}
-        <Pressable style={[s.btn, busy && { opacity: 0.5 }]} disabled={busy || googleBusy} onPress={() => auth('in')}>
-          {busy ? <ActivityIndicator color={colors.white} /> : <Text style={s.btnText}>Sign in</Text>}
-        </Pressable>
-        <Pressable style={[s.btn, s.btnSec, busy && { opacity: 0.5 }]} disabled={busy || googleBusy} onPress={() => auth('up')}>
-          <Text style={[s.btnText, { color: colors.ink }]}>Create account</Text>
-        </Pressable>
         <Text style={s.small}>Your log keeps working offline either way.</Text>
       </ScrollView>
     );
@@ -177,6 +182,20 @@ export default function Account() {
       </Pressable>
       {note && <Text style={s.note}>{note}</Text>}
       <Text style={s.small}>Your food log, goals and scanned products sync automatically a few seconds after each change.</Text>
+      <View style={s.manage}>
+        {providers.includes('email') && (
+          <Pressable style={s.manageRow} onPress={() => router.push('/password')} accessibilityRole="button">
+            <Ionicons name="key-outline" size={18} color={colors.ink} />
+            <Text style={s.manageText}>Change password</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.mute} />
+          </Pressable>
+        )}
+        <Pressable style={[s.manageRow, deleting && { opacity: 0.5 }]} disabled={deleting} onPress={deleteAccount} accessibilityRole="button">
+          <Ionicons name="trash-outline" size={18} color={colors.over} />
+          <Text style={[s.manageText, { color: colors.over }]}>Delete account</Text>
+          {deleting ? <ActivityIndicator color={colors.over} /> : <Ionicons name="chevron-forward" size={18} color={colors.mute} />}
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -187,7 +206,6 @@ const s = themed(() =>
     title: { fontSize: 22, fontWeight: '800', color: colors.ink, marginTop: 4 },
     body: { color: colors.mute, fontSize: 15 },
     step: { color: colors.ink, fontSize: 15 },
-    input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 48, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
     note: { color: colors.ink, backgroundColor: colors.note, borderRadius: 10, padding: 10 },
     btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center' },
     google: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', gap: 10 },
@@ -199,5 +217,8 @@ const s = themed(() =>
     small: { color: colors.mute, fontSize: 13 },
     status: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 12, padding: 14 },
     statusText: { color: colors.ink, fontWeight: '600', flex: 1 },
+    manage: { marginTop: 14, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14 },
+    manageRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 },
+    manageText: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink },
   }),
 );

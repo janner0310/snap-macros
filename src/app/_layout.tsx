@@ -40,6 +40,7 @@ function AppStack() {
       <Stack.Screen name="wins" options={{ title: 'Your wins', presentation: 'modal' }} />
       <Stack.Screen name="plan" options={{ title: 'Your plan', presentation: 'modal' }} />
       <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
+      <Stack.Screen name="password" options={{ title: 'Password', presentation: 'modal' }} />
       <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
     </Stack>
   );

@@ -123,3 +123,22 @@ create policy "own products" on public.products
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+-- "Delete my account" in the app: removes the signed-in user. Their entries, settings and
+-- products go with it (on delete cascade). Runs with the owner's rights, but only ever
+-- deletes the caller's own account.
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
