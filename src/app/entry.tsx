@@ -117,7 +117,7 @@ export default function EntryDetails() {
     });
 
   return (
-    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       {/* Header */}
       <View style={s.head}>
         <View style={[s.icon, { backgroundColor: SLOT_COLOR[slot].bg }]}>

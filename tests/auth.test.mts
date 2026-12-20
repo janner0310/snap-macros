@@ -1,5 +1,5 @@
 // Email sign-in form checks and friendlier wording for Supabase auth errors.
-import { checkAuth, checkNewPassword, friendlyAuthError, passwordHint, validEmail } from '@/lib/authForm';
+import { appleName, checkAuth, checkNewPassword, friendlyAuthError, passwordHint, validEmail } from '@/lib/authForm';
 
 let pass = 0, fail = 0;
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
@@ -31,5 +31,7 @@ ok(friendlyAuthError('Password should be at least 6 characters.').text.includes(
 ok(friendlyAuthError('network').text.includes('connection') && friendlyAuthError('TypeError: Failed to fetch').text.includes('connection'), 'network');
 ok(friendlyAuthError('Something odd').text === 'Something odd' && friendlyAuthError('').text.startsWith('Something went wrong'), 'fallback');
 
+ok(appleName({ givenName: ' Ana ', familyName: 'Cruz' }).full === 'Ana Cruz' && appleName({ givenName: 'Ana', familyName: null }).full === 'Ana', 'Apple name joined and trimmed');
+ok(appleName(null).full === '' && appleName({ givenName: '', familyName: '  ' }).full === '', 'no name from Apple');
 console.log(`${pass}/${pass + fail}`);
 process.exit(fail ? 1 : 0);

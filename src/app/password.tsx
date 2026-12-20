@@ -84,7 +84,7 @@ export default function Password() {
   const hint = passwordHint(password);
 
   return (
-    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       {stage === 'loading' && (
         <View style={s.center}>
           <ActivityIndicator color={colors.accent} size="large" />

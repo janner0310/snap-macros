@@ -144,7 +144,7 @@ export default function Body() {
   const changes = MEASURES.map((m) => ({ m, c: measureChange(list, m.key) })).filter((x) => x.c);
 
   return (
-    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       <View style={s.seg}>
         {(
           [

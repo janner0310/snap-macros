@@ -55,3 +55,10 @@ export function friendlyAuthError(message: string): { text: string; action?: Aut
   if (/signups? not allowed|signup is disabled/i.test(m)) return { text: 'New accounts are turned off right now. Try Continue with Google.' };
   return { text: m || 'Something went wrong. Please try again.' };
 }
+
+/** The name Apple shares on the first Sign in with Apple, cleaned up. */
+export function appleName(n: { givenName?: string | null; familyName?: string | null } | null | undefined) {
+  const given = (n?.givenName ?? '').trim();
+  const family = (n?.familyName ?? '').trim();
+  return { given, family, full: [given, family].filter(Boolean).join(' ') };
+}

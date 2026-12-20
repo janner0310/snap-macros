@@ -60,6 +60,13 @@ The Account tab has a **Continue with Google** button. It stays switched off (an
 
 No key goes in `.env.local` for this: the client secret stays in Supabase.
 
+## iPhone (TestFlight and App Store)
+The iPhone app is set up (app ID `com.jannerous.snapmacros`, iPhone only, no export-compliance question on upload, **Sign in with Apple** on iPhones). No Mac is needed; EAS builds it in the cloud.
+1. Join the Apple Developer Program ($99/year, Individual) at https://developer.apple.com/programs and wait for approval.
+2. In Supabase, open **Authentication -> Sign In / Providers -> Apple**, turn it on and add `com.jannerous.snapmacros` under **Client IDs**. That's all native iPhone sign-in needs (no Services ID or secret key).
+3. Build: `npx eas-cli@latest build --profile production --platform ios` (sign in with your Apple account when asked; EAS creates the certificates and turns on the Sign in with Apple capability).
+4. Upload to TestFlight: `npx eas-cli@latest submit --platform ios`. Then add testers in App Store Connect -> TestFlight; they install the free TestFlight app.
+
 ## Updates without a new build
 Builds made from this version on check for over-the-air updates when they open (EAS Update) and use them the next time they start. Only JavaScript changes (screens, text, logic) can be sent this way; adding a library with native code, or changing app.json plugins or icons, still needs a new build. The runtime version is a fingerprint of the native code, so an update only reaches builds it can run on.
 

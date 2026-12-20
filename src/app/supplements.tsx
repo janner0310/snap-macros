@@ -94,7 +94,7 @@ export default function Supplements() {
   const onList = new Set(list.map((x) => x.name.toLowerCase()));
 
   return (
-    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       {list.length > 0 && (
         <>
           <Text style={s.section}>My supplements</Text>

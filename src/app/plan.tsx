@@ -161,7 +161,7 @@ export default function PlanSetup() {
   const paces = goal === 'maintain' ? [] : PACES[goal].filter((p) => p.kg <= limits.pace);
 
   return (
-    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       <Text style={s.intro}>Answer a few questions and the app works out your daily calories and macros.</Text>
 
       <Text style={s.label}>Sex</Text>

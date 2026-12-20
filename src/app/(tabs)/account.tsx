@@ -1,17 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AboutYou } from '@/components/AboutYou';
 import { AuthForm } from '@/components/AuthForm';
+import { appleAvailable, signInWithApple } from '@/lib/appleAuth';
 import { HabitLinks } from '@/components/HabitLinks';
 import { confirmDestructive } from '@/lib/confirm';
 import { signInWithGoogle } from '@/lib/googleAuth';
 import { cloudConfigured, supabase } from '@/lib/supabase';
 import { unsyncedCount, wipeLocalData } from '@/lib/localData';
 import { chooseForAccount, localDataChanged, syncNow, useSyncStatus } from '@/lib/sync';
-import { colors, themed } from '@/theme';
+import { colors, themed, themeName } from '@/theme';
 
 const ago = (t: number | null) => {
   if (!t) return 'not yet';
@@ -25,6 +27,18 @@ export default function Account() {
   const db = useSQLiteContext();
   const sync = useSyncStatus();
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
+  // Sign in with Apple shows only on iPhones that support it.
+  const [apple, setApple] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    appleAvailable().then((ok) => {
+      if (alive) setApple(ok);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [deleting, setDeleting] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -43,7 +57,7 @@ export default function Account() {
 
   if (!cloudConfigured || !supabase) {
     return (
-      <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
         <AboutYou />
         <HabitLinks />
         <Ionicons name="cloud-outline" size={48} color={colors.accent} />
@@ -62,6 +76,19 @@ export default function Account() {
   }
 
   const client = supabase;
+
+  const appleSignIn = async () => {
+    setAppleBusy(true);
+    setNote(null);
+    try {
+      const res = await signInWithApple();
+      if (!res.ok && !res.cancelled) setNote(res.message);
+    } catch {
+      setNote("Couldn't reach Apple. Check your connection and try again.");
+    } finally {
+      setAppleBusy(false);
+    }
+  };
 
   const google = async () => {
     setGoogleBusy(true);
@@ -154,15 +181,26 @@ export default function Account() {
 
   if (sync.state === 'signed_out' || !sync.email) {
     return (
-      <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
         <AboutYou />
         <HabitLinks />
         <Ionicons name="cloud-upload-outline" size={48} color={colors.accent} />
         <Text style={s.title}>Back up your log</Text>
         <Text style={s.body}>Sign in to back up your food log, goals and scanned products, and sync them across your phones.</Text>
+        {apple && (
+          <View style={(appleBusy || googleBusy) && { opacity: 0.5 }} pointerEvents={appleBusy || googleBusy ? 'none' : 'auto'}>
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+              buttonStyle={themeName() === 'dark' ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={12}
+              style={s.apple}
+              onPress={appleSignIn}
+            />
+          </View>
+        )}
         <Pressable
-          style={[s.btn, s.google, googleBusy && { opacity: 0.5 }]}
-          disabled={googleBusy}
+          style={[s.btn, s.google, (googleBusy || appleBusy) && { opacity: 0.5 }]}
+          disabled={googleBusy || appleBusy}
           onPress={google}
           accessibilityRole="button"
           accessibilityLabel="Continue with Google">
@@ -180,7 +218,7 @@ export default function Account() {
           <Text style={s.orText}>or use email</Text>
           <View style={s.orLine} />
         </View>
-        <AuthForm disabled={googleBusy} />
+        <AuthForm disabled={googleBusy || appleBusy} />
         {note && <Text style={s.note}>{note}</Text>}
       {sync.needsSchemaUpdate && (
         <Text style={s.note}>
@@ -194,7 +232,7 @@ export default function Account() {
 
   if (sync.state === 'choose') {
     return (
-      <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
         <Ionicons name="people-outline" size={48} color={colors.accent} />
         <Text style={s.title}>This phone has another account&apos;s log</Text>
         <Text style={s.body}>
@@ -226,7 +264,7 @@ export default function Account() {
           : `Backed up ${ago(sync.lastSync)}`;
 
   return (
-    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       <AboutYou />
       <HabitLinks />
       <Ionicons name={sync.state === 'error' ? 'cloud-offline' : 'cloud-done'} size={48} color={sync.state === 'error' ? colors.over : colors.accent} />
@@ -270,6 +308,7 @@ const s = themed(() =>
     step: { color: colors.ink, fontSize: 15 },
     note: { color: colors.ink, backgroundColor: colors.note, borderRadius: 10, padding: 10 },
     btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center' },
+    apple: { height: 50, width: '100%' },
     google: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', gap: 10 },
     or: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 4 },
     orLine: { flex: 1, height: 1, backgroundColor: colors.line },

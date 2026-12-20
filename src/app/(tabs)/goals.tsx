@@ -129,7 +129,7 @@ export default function GoalsScreen() {
   const heading = profile && trend != null && (profile.goal === 'lose' ? trend < -0.05 : profile.goal === 'gain' ? trend > 0.05 : true);
 
   return (
-    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       {/* Plan */}
       {!profile ? (
         <View style={[s.card, s.center]}>
