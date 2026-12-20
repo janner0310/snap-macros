@@ -13,10 +13,13 @@ import {
   deleteEntry,
   entriesForDate,
   getGoals,
+  getMeals,
   getSupplements,
   listPendingPhotos,
   loggedDates,
+  logItems,
   newId,
+  saveMeals,
   type Entry,
   type Goals,
   type PendingPhoto,
@@ -25,6 +28,7 @@ import { coachLine, fiberGoal, SODIUM_LIMIT } from '@/lib/coach';
 import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, r0, ymd } from '@/lib/dates';
 import { greeting, streak, weekStart } from '@/lib/stats';
+import { mealName, mealTotals, sameFoods, toItem, type SavedMeal } from '@/lib/meals';
 import { doseGrams, doseText, supplementLabel, type Supplement } from '@/lib/supplements';
 import { useSyncStatus } from '@/lib/sync';
 import { cap, colors, SLOT_COLOR, SLOT_ICON, type Slot } from '@/theme';
@@ -45,6 +49,8 @@ export default function Today() {
   const [logged, setLogged] = useState<string[]>([]);
   const [supps, setSupps] = useState<Supplement[]>([]);
   const [toggling, setToggling] = useState(false);
+  const [yesterday, setYesterday] = useState<Entry[]>([]);
+  const [savedMeals, setSavedMeals] = useState<SavedMeal[]>([]);
   const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
 
   // Opening Today from the Progress screen jumps to that day (`at` makes each tap count, even for the same day).
@@ -55,8 +61,18 @@ export default function Today() {
   }
 
   const load = useCallback(async () => {
-    const [e, g, p, l, sp] = await Promise.all([entriesForDate(db, date), getGoals(db), listPendingPhotos(db), loggedDates(db), getSupplements(db)]);
+    const [e, g, p, l, sp, y, m] = await Promise.all([
+      entriesForDate(db, date),
+      getGoals(db),
+      listPendingPhotos(db),
+      loggedDates(db),
+      getSupplements(db),
+      entriesForDate(db, addDays(date, -1)),
+      getMeals(db),
+    ]);
     setSupps(sp);
+    setYesterday(y);
+    setSavedMeals(m);
     setEntries(e);
     setGoals(g);
     setPending(p);
@@ -129,6 +145,19 @@ export default function Today() {
     } finally {
       setToggling(false);
     }
+  };
+
+  /** Save a meal's foods to My meals (skipped if the same foods are already saved). */
+  const saveMeal = async (list: Entry[]) => {
+    const items = list.map(toItem);
+    if (savedMeals.some((m) => sameFoods(m.items, items))) return;
+    await saveMeals(db, [...savedMeals, { id: newId(), name: mealName(items), items }]);
+    load();
+  };
+
+  const copyYesterday = async (slot: Slot) => {
+    await logItems(db, yesterday.filter((e) => e.slot === slot).map(toItem), date, slot);
+    load();
   };
 
   const add = (pathname: '/add' | '/photo' | '/scan', slot?: Slot) =>
@@ -277,6 +306,20 @@ export default function Today() {
                       {list.length ? `${r0(kcal).toLocaleString()} kcal · ${list.length} ${list.length === 1 ? 'item' : 'items'}` : 'Nothing yet'}
                     </Text>
                   </View>
+                  {list.length > 0 && (() => {
+                    const saved = savedMeals.some((m) => sameFoods(m.items, list.map(toItem)));
+                    return (
+                      <Pressable
+                        style={({ pressed }) => [s.mealSave, pressed && s.pressed]}
+                        onPress={() => saveMeal(list)}
+                        disabled={saved}
+                        hitSlop={6}
+                        accessibilityLabel={saved ? `${cap(slot)} is saved in My meals` : `Save ${slot} to My meals`}
+                      >
+                        <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={18} color={saved ? SLOT_COLOR[slot].fg : colors.mute} />
+                      </Pressable>
+                    );
+                  })()}
                   <Pressable
                     style={({ pressed }) => [s.mealAdd, { backgroundColor: SLOT_COLOR[slot].bg }, pressed && s.pressed]}
                     onPress={() => add('/add', slot)}
@@ -286,6 +329,28 @@ export default function Today() {
                     <Ionicons name="add" size={22} color={SLOT_COLOR[slot].fg} />
                   </Pressable>
                 </View>
+                {list.length === 0 &&
+                  (() => {
+                    const prev = yesterday.filter((e) => e.slot === slot);
+                    if (!prev.length) return null;
+                    const tot = mealTotals(prev.map(toItem));
+                    return (
+                      <Pressable
+                        style={({ pressed }) => [s.repeat, { borderColor: SLOT_COLOR[slot].bg }, pressed && { opacity: 0.7 }]}
+                        onPress={() => copyYesterday(slot)}
+                        accessibilityLabel={`Log the same ${slot} as yesterday: ${mealName(prev)}, ${r0(tot.kcal)} kcal`}
+                      >
+                        <Ionicons name="repeat" size={18} color={SLOT_COLOR[slot].fg} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.repeatTitle}>Same as yesterday</Text>
+                          <Text style={s.itemMeta} numberOfLines={1}>
+                            {mealName(prev)} · {r0(tot.kcal)} kcal
+                          </Text>
+                        </View>
+                        <Ionicons name="add-circle" size={22} color={SLOT_COLOR[slot].fg} />
+                      </Pressable>
+                    );
+                  })()}
                 {list.map((e) => (
                   <View key={e.id} style={s.item}>
                     <Pressable
@@ -502,6 +567,9 @@ const s = StyleSheet.create({
   mealMeta: { fontSize: 13, color: colors.mute, marginTop: 1 },
   manage: { backgroundColor: SLOT_COLOR.supplement.bg, borderRadius: 16, paddingHorizontal: 12, height: 32, justifyContent: 'center' },
   manageText: { color: SLOT_COLOR.supplement.fg, fontWeight: '700', fontSize: 13 },
+  mealSave: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
+  repeat: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, padding: 10 },
+  repeatTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
   mealAdd: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: colors.line },
   itemTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -5,7 +5,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { extrasText, Macros } from '@/components/Macros';
 import { searchFoods, type Food } from '@/data/foods';
-import { addEntry, newId, recentFoods, type Entry } from '@/db';
+import { addEntry, getMeals, logItems, newId, recentFoods, saveMeals, type Entry } from '@/db';
+import { confirmDestructive } from '@/lib/confirm';
+import { mealTotals, type SavedMeal } from '@/lib/meals';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
 import { cap, colors, SLOTS, type Slot } from '@/theme';
 
@@ -23,12 +25,14 @@ export default function AddFood() {
   const [picked, setPicked] = useState<Food | null>(null);
   const [grams, setGrams] = useState('');
   const [recent, setRecent] = useState<Entry[]>([]);
+  const [myMeals, setMyMeals] = useState<SavedMeal[]>([]);
   const [manual, setManual] = useState(false);
   const [m, setM] = useState({ name: '', grams: '', kcal: '', protein: '', carbs: '', fat: '', fiber: '', sugar: '', sodium: '' });
   const list = useRef<FlatList<Food>>(null);
 
   useEffect(() => {
     recentFoods(db).then(setRecent);
+    getMeals(db).then(setMyMeals);
   }, [db]);
 
   const results = useMemo(() => searchFoods(q), [q]);
@@ -153,6 +157,47 @@ export default function AddFood() {
         </View>
       )}
 
+      {myMeals.length > 0 && !q && (
+        <View style={{ marginBottom: 12 }}>
+          <Text style={s.section}>My meals</Text>
+          {myMeals.map((m) => {
+            const t = mealTotals(m.items);
+            return (
+              <View key={m.id} style={s.myMeal}>
+                <Pressable
+                  style={({ pressed }) => [{ flex: 1 }, pressed && { opacity: 0.6 }]}
+                  onPress={async () => {
+                    await logItems(db, m.items, date, slot);
+                    router.back();
+                  }}
+                  accessibilityLabel={`Log ${m.name} to ${slot}`}
+                >
+                  <Text style={s.foodName} numberOfLines={1}>
+                    {m.name}
+                  </Text>
+                  <Text style={s.foodMeta}>
+                    {m.items.length} {m.items.length === 1 ? 'food' : 'foods'} · {r0(t.kcal)} kcal · P {r0(t.protein)}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() =>
+                    confirmDestructive(`Remove ${m.name}?`, 'It is removed from My meals. Foods you already logged stay.', 'Remove', async () => {
+                      const next = myMeals.filter((x) => x.id !== m.id);
+                      await saveMeals(db, next);
+                      setMyMeals(next);
+                    })
+                  }
+                  hitSlop={10}
+                  accessibilityLabel={`Remove ${m.name} from My meals`}
+                >
+                  <Ionicons name="close" size={20} color={colors.mute} />
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
       {recent.length > 0 && !q && (
         <View style={{ marginBottom: 8 }}>
           <Text style={s.section}>Log again</Text>
@@ -257,6 +302,7 @@ const s = StyleSheet.create({
   section: { color: colors.mute, fontWeight: '600', marginBottom: 6 },
   search: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: 14, height: 50, paddingHorizontal: 16, fontSize: 16, marginBottom: 6, color: colors.ink },
   food: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.line, borderRadius: 12 },
+  myMeal: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 12, marginBottom: 8 },
   foodName: { fontSize: 16, fontWeight: '600', color: colors.ink },
   foodMeta: { fontSize: 13, color: colors.mute, marginTop: 2 },
   foodKcal: { fontSize: 16, fontWeight: '700', color: colors.ink },

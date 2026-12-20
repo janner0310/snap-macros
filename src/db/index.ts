@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Profile, WeighIn } from '@/lib/plan';
+import { cleanMeals, type SavedMeal } from '@/lib/meals';
 import { cleanList, type Supplement } from '@/lib/supplements';
 import type { Slot } from '@/theme';
 
@@ -256,9 +257,11 @@ export function dailyTotals(db: SQLiteDatabase, limit = 30) {
   );
 }
 
+/** Recently logged foods, one per name (supplements have their own checklist). */
 export async function recentFoods(db: SQLiteDatabase, limit = 8) {
   return db.getAllAsync<Entry>(
-    `SELECT * FROM entries WHERE deleted = 0 AND ts IN (SELECT MAX(ts) FROM entries WHERE deleted = 0 GROUP BY lower(name))
+    `SELECT * FROM entries WHERE deleted = 0 AND slot != 'supplement'
+       AND ts IN (SELECT MAX(ts) FROM entries WHERE deleted = 0 AND slot != 'supplement' GROUP BY lower(name))
      ORDER BY ts DESC LIMIT ?`,
     [limit],
   );
@@ -286,6 +289,29 @@ export async function saveGoals(db: SQLiteDatabase, g: Goals) {
 // Both live in the settings table, which already syncs: the profile under 'profile',
 // and one row per day under 'weight:YYYY-MM-DD'. A deleted weigh-in keeps its row
 // with an empty value so the delete reaches other phones.
+
+// --- Saved meals ---
+
+export async function getMeals(db: SQLiteDatabase): Promise<SavedMeal[]> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'meals'");
+  if (!row?.value) return [];
+  try {
+    return cleanMeals(JSON.parse(row.value));
+  } catch {
+    return [];
+  }
+}
+
+export async function saveMeals(db: SQLiteDatabase, list: SavedMeal[]) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('meals', ?, ?, 1)", [JSON.stringify(list), Date.now()]);
+  changed();
+}
+
+/** Log a group of foods to one meal, keeping their order. */
+export async function logItems(db: SQLiteDatabase, items: Omit<Entry, 'id' | 'date' | 'ts' | 'slot'>[], date: string, slot: Entry['slot']) {
+  const ts = Date.now();
+  for (const [i, it] of items.entries()) await addEntry(db, { ...it, id: newId(), date, ts: ts + i, slot });
+}
 
 // --- Supplements (list in settings; taken doses are entries in the supplement meal) ---
 
