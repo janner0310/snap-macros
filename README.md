@@ -22,18 +22,15 @@ An offline-first nutrition tracker for gym goers, built with Expo (React Native)
 - **Goals and diet plan:** answer a few questions (age, height, weight, day job and workout days, health check, goal weight, pace, eating style) and the app works out your daily calories with the Mifflin-St Jeor formula and sets protein, carbs and fat for lifting. You can still edit the targets by hand. Instead of a pace, you can pick the month you want to reach your goal (for example June 2027): the app works out the weekly pace, warns if it is faster than is safe (over 1% of body weight a week when losing, or 0.5 kg a week when gaining), and the Goals tab counts down the days and tells you whether you are on track.
 - **Repeat meals fast:** an empty meal on Today offers "Same as yesterday" when you ate that meal yesterday. Tap the bookmark on a meal to save it to My meals, then log it again in one tap from Add food.
 - **Supplements:** keep a list of what you take (creatine, fish oil, vitamins and more, from presets or your own) and tick each one off on Today. Ticking logs it in the Supplement meal, so any calories count and it syncs. The list shows the last 7 days for each.
-- **AI coach:** a Coach tab to ask about food, macros, supplements and progress. It sees a summary of today's log, the last 7 days, your goal, weight trend and supplements, and answers in English or Filipino. Uses the same Gemini key as photo recognition; general guidance, not medical advice.
+- **AI coach:** a Coach tab to ask about food, macros, supplements and progress. It sees a summary of today's log, the last 7 days, your goal, weight trend and supplements, and answers in English or Filipino. Needs a signed-in account, like AI photo estimates (the Gemini key stays on the server); general guidance, not medical advice.
 - **Weight tracking:** log your weight, see it on a chart against your goal weight, your BMI and healthy weight range, your weekly trend, and an estimated date to reach your goal. Profile and weigh-ins sync with cloud backup (no database changes needed).
 - **Cloud backup and sync (optional):** sign in on the Account tab to back up your log, goals and scanned products to your own Supabase project and sync them across phones. Sign in with email or **Continue with Google**. Everything keeps working offline and syncs when you're back online.
 - All data is stored on the phone in SQLite first
 
-## Next
-- Moving the AI call behind a backend before publishing
-
 ## Run it
 1. Install the **Expo Go** app on your phone.
-2. For photo recognition, copy `.env.example` to `.env.local` and add a free Gemini API key from https://aistudio.google.com/apikey. `.env.local` is ignored by Git, so the key is never uploaded.
-3. For cloud backup (optional), create a free project at https://supabase.com, open its **SQL Editor**, paste in `supabase/schema.sql` and run it. Then add the project URL and publishable key (Project Settings -> API) to `.env.local`.
+2. For cloud backup and sign-in, create a free project at https://supabase.com, open its **SQL Editor**, paste in `supabase/schema.sql` and run it. Then copy `.env.example` to `.env.local` and add the project URL and publishable key (Project Settings -> API). `.env.local` is ignored by Git.
+3. For AI photo estimates and the coach, deploy the Edge Function in `supabase/functions/ai/index.ts` (Dashboard -> Edge Functions -> Deploy a new function -> Via Editor, name it `ai`) and add the secret `GEMINI_API_KEY` (a free key from https://aistudio.google.com/apikey) under Edge Functions -> Secrets. The key stays on the server; signed-in users get 60 AI requests a day (`AI_DAILY_LIMIT` to change). Without it, photos are still recognized on the phone.
 4. In this folder, run:
    ```
    npm install

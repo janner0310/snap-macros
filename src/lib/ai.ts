@@ -1,12 +1,12 @@
 // Food recognition from a photo (or a typed description) using an AI vision model.
 //
-// The provider sits behind `analyzeFood`, so it can be swapped later (for example to
-// Claude through a small backend) without touching the screens.
+// The provider sits behind `analyzeFood` and `chat`, so it can be swapped later
+// without touching the screens.
 //
-// Gemini key: set EXPO_PUBLIC_GEMINI_API_KEY in .env.local (see .env.example).
-// EXPO_PUBLIC_ values are built into the app, so anyone with the APK could extract the
-// key. That's fine for a personal build; before publishing on Google Play, move this
-// call behind a backend function so the key stays on a server.
+// Requests go through the "ai" Supabase Edge Function (supabase/functions/ai), which
+// keeps the Gemini key on the server and limits requests per user. This file only builds
+// requests and reads answers, so tests can load it without the Supabase client;
+// lib/aiCall (the network part) is loaded when a request is actually made.
 
 import { cleanMicros, MICROS, type Micros } from '@/lib/micros';
 
@@ -28,14 +28,28 @@ export type AiItem = {
 
 export type AiResult = { title: string; kind: string; items: AiItem[]; ask: string };
 
-export type AiError = 'no_key' | 'offline' | 'rate_limited' | 'blocked' | 'bad_response' | 'failed';
+/** no_key: AI isn't set up for this build (no cloud project, or the function isn't deployed). */
+export type AiError = 'no_key' | 'signin' | 'quota' | 'offline' | 'rate_limited' | 'blocked' | 'bad_response' | 'failed';
 
 export type AnalyzeOutcome = { ok: true; result: AiResult } | { ok: false; error: AiError; detail?: string };
 
-const GEMINI_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '';
-const GEMINI_MODEL = process.env.EXPO_PUBLIC_GEMINI_MODEL || 'gemini-3.5-flash-lite';
+/** Send a request to Gemini through the server function. */
+async function send(kind: 'food' | 'chat', request: object) {
+  const { callGemini } = await import('@/lib/aiCall');
+  return callGemini(kind, request);
+}
 
-export const aiConfigured = () => GEMINI_KEY.length > 0;
+/** Pull the answer text out of a Gemini response, or say why there isn't one. */
+export function readGemini(json: any): { ok: true; text: string } | { ok: false; error: AiError } {
+  if (json?.promptFeedback?.blockReason) return { ok: false, error: 'blocked' };
+  const cand = json?.candidates?.[0];
+  if (cand?.finishReason === 'SAFETY') return { ok: false, error: 'blocked' };
+  const text = (cand?.content?.parts ?? [])
+    .filter((p: any) => !p?.thought)
+    .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+    .join('');
+  return text.trim() ? { ok: true, text } : { ok: false, error: 'bad_response' };
+}
 
 // Which unit each extra nutrient is asked in, built from the list so it can't drift.
 const MICRO_KEYS = MICROS.map((m) => `"${m.key}":0`).join(',');
@@ -100,53 +114,25 @@ export function parseAiJson(text: string): AiResult | null {
 
 /** Send a JPEG (base64, no data: prefix) and/or a description to the model. */
 export async function analyzeFood(input: { imageBase64?: string; text?: string }): Promise<AnalyzeOutcome> {
-  if (!GEMINI_KEY) return { ok: false, error: 'no_key' };
-
   const parts: object[] = [{ text: PROMPT }];
   if (input.text) parts.push({ text: `The person describes what they had: """${input.text.slice(0, 500)}"""` });
   if (input.imageBase64) parts.push({ inline_data: { mime_type: 'image/jpeg', data: input.imageBase64 } });
 
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 45000);
-  let res: Response;
-  try {
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: { response_mime_type: 'application/json' },
-      }),
-      signal: ctrl.signal,
-    });
-  } catch {
-    return { ok: false, error: 'offline' };
-  } finally {
-    clearTimeout(timer);
-  }
-
-  if (res.status === 429) return { ok: false, error: 'rate_limited' };
-  let json: any;
-  try {
-    json = await res.json();
-  } catch {
-    return { ok: false, error: 'bad_response' };
-  }
-  if (!res.ok) return { ok: false, error: 'failed', detail: String(json?.error?.message || res.status).slice(0, 200) };
-  if (json?.promptFeedback?.blockReason) return { ok: false, error: 'blocked' };
-
-  const cand = json?.candidates?.[0];
-  if (cand?.finishReason === 'SAFETY') return { ok: false, error: 'blocked' };
-  const text = (cand?.content?.parts ?? []).map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('');
-  const result = parseAiJson(text);
+  const out = await send('food', { contents: [{ role: 'user', parts }], generationConfig: { response_mime_type: 'application/json' } });
+  if (!out.ok) return out;
+  const answer = readGemini(out.json);
+  if (!answer.ok) return answer;
+  const result = parseAiJson(answer.text);
   return result ? { ok: true, result } : { ok: false, error: 'bad_response' };
 }
 
 export const aiErrorMessage = (e: AiError, detail?: string) =>
   ({
     no_key: __DEV__
-      ? 'Photo recognition needs a Gemini API key. Add it to .env.local (see .env.example) and restart Expo.'
-      : 'Detailed AI estimates aren’t available in this version of the app. You can still search, scan a barcode or type the food in.',
+      ? 'AI isn’t set up: deploy the "ai" Edge Function and set its GEMINI_API_KEY secret in Supabase (see supabase/functions/ai/index.ts).'
+      : 'Detailed AI estimates aren’t available right now. You can still search, scan a barcode or type the food in.',
+    signin: 'Sign in on the Account tab (free) to use AI estimates and the coach.',
+    quota: 'You’ve used today’s AI requests. They reset tomorrow. You can still search, scan or type food in.',
     offline: "You're offline.",
     rate_limited: 'Too many requests right now. Wait a minute and try again.',
     blocked: 'The AI declined to analyze this photo. Try another photo or add the food by hand.',
@@ -172,40 +158,12 @@ export function plainText(md: string) {
 
 /** One chat turn: the system instructions, then the conversation so far (last turn is the user's). */
 export async function chat(system: string, turns: ChatTurn[]): Promise<ChatOutcome> {
-  if (!GEMINI_KEY) return { ok: false, error: 'no_key' };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 45000);
-  let res: Response;
-  try {
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: system }] },
-        // Only the recent part of the conversation is sent, to keep requests small.
-        contents: turns.slice(-12).map((t) => ({ role: t.role, parts: [{ text: t.text.slice(0, 2000) }] })),
-      }),
-      signal: ctrl.signal,
-    });
-  } catch {
-    return { ok: false, error: 'offline' };
-  } finally {
-    clearTimeout(timer);
-  }
-  if (res.status === 429) return { ok: false, error: 'rate_limited' };
-  let json: any;
-  try {
-    json = await res.json();
-  } catch {
-    return { ok: false, error: 'bad_response' };
-  }
-  if (!res.ok) return { ok: false, error: 'failed', detail: String(json?.error?.message || res.status).slice(0, 200) };
-  if (json?.promptFeedback?.blockReason) return { ok: false, error: 'blocked' };
-  const cand = json?.candidates?.[0];
-  if (cand?.finishReason === 'SAFETY') return { ok: false, error: 'blocked' };
-  const text = (cand?.content?.parts ?? [])
-    .filter((p: any) => !p?.thought)
-    .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
-    .join('');
-  return text.trim() ? { ok: true, text: plainText(text) } : { ok: false, error: 'bad_response' };
+  const out = await send('chat', {
+    system_instruction: { parts: [{ text: system }] },
+    // Only the recent part of the conversation is sent, to keep requests small.
+    contents: turns.slice(-12).map((t) => ({ role: t.role, parts: [{ text: t.text.slice(0, 2000) }] })),
+  });
+  if (!out.ok) return out;
+  const answer = readGemini(out.json);
+  return answer.ok ? { ok: true, text: plainText(answer.text) } : answer;
 }

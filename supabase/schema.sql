@@ -142,3 +142,33 @@ end;
 $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- AI requests per user per day, so a shared Gemini key can't be drained.
+-- Written only through ai_take (called by the "ai" Edge Function as the signed-in user).
+create table if not exists public.ai_usage (
+  user_id uuid not null references auth.users on delete cascade,
+  day date not null default current_date,
+  count integer not null default 0,
+  primary key (user_id, day)
+);
+alter table public.ai_usage enable row level security;
+
+drop policy if exists "read own ai usage" on public.ai_usage;
+create policy "read own ai usage" on public.ai_usage for select using (auth.uid() = user_id);
+
+-- Counts one AI request for the caller. Returns how many are left today, or -1 when over the limit.
+create or replace function public.ai_take(daily_limit integer)
+returns integer language plpgsql security definer set search_path = ''
+as $$
+declare n integer;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  insert into public.ai_usage (user_id, day, count) values (auth.uid(), current_date, 1)
+  on conflict (user_id, day) do update set count = public.ai_usage.count + 1
+  returning count into n;
+  if n > daily_limit then return -1; end if;
+  return daily_limit - n;
+end;
+$$;
+revoke all on function public.ai_take(integer) from public, anon;
+grant execute on function public.ai_take(integer) to authenticated;

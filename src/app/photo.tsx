@@ -19,7 +19,10 @@ import {
 } from 'react-native';
 import { extrasText, Macros } from '@/components/Macros';
 import { addEntry, addPendingPhoto, getPendingPhoto, newId, removePendingPhoto } from '@/db';
-import { aiConfigured, aiErrorMessage, analyzeFood, type AiResult } from '@/lib/ai';
+import { aiErrorMessage, analyzeFood, type AiResult } from '@/lib/ai';
+import { aiReady } from '@/lib/aiCall';
+import { cloudConfigured } from '@/lib/supabase';
+import { useSyncStatus } from '@/lib/sync';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
 import { microsJson, scaleMicros, type Micros } from '@/lib/micros';
 import { recognizeFood, recognizerAvailable, warmUpRecognizer } from '@/lib/foodRecognizer';
@@ -97,6 +100,7 @@ const EXTRAS: Omit<Item, 'g'>[] = [
 ];
 
 export default function PhotoScreen() {
+  useSyncStatus(); // redraw when sign-in changes, since AI estimates need an account
   const db = useSQLiteContext();
   const params = useLocalSearchParams<{ date?: string; slot?: string; pendingId?: string; camera?: string }>();
   const [date, setDate] = useState(params.date ?? ymd(new Date()));
@@ -128,7 +132,7 @@ export default function PhotoScreen() {
     try {
       const guesses = await recognizeFood(uri);
       if (!guesses) return false;
-      setState({ kind: 'guesses', guesses, offline, canQueue: offline && aiConfigured() && !photo.current.pendingId });
+      setState({ kind: 'guesses', guesses, offline, canQueue: offline && aiReady() && !photo.current.pendingId });
       return true;
     } catch (e) {
       console.warn('On-device recognition failed:', e);
@@ -139,8 +143,8 @@ export default function PhotoScreen() {
   const run = useCallback(
     async (base64: string | null, description: string) => {
       setState({ kind: 'loading' });
-      // No Gemini key: recognize the photo on the phone instead.
-      if (base64 && !description && !aiConfigured() && (await tryOnDevice(false))) return;
+      // AI not available (signed out, or no cloud setup): recognize the photo on the phone instead.
+      if (base64 && !description && !aiReady() && (await tryOnDevice(false))) return;
       const out = await analyzeFood({ imageBase64: base64 ?? undefined, text: description || undefined });
       if (out.ok) {
         const r = out.result;
@@ -151,7 +155,7 @@ export default function PhotoScreen() {
       // Offline: fall back to the phone's own model.
       if (out.error === 'offline' && base64 && (await tryOnDevice(true))) return;
       const canQueue = out.error === 'offline' && !!base64 && !photo.current.pendingId;
-      setState({ kind: 'error', message: aiErrorMessage(out.error, out.detail), canQueue, canRetry: out.error !== 'no_key' && (!!base64 || !!description) });
+      setState({ kind: 'error', message: aiErrorMessage(out.error, out.detail), canQueue, canRetry: !['no_key', 'signin', 'quota'].includes(out.error) && (!!base64 || !!description) });
     },
     [tryOnDevice],
   );
@@ -288,14 +292,14 @@ export default function PhotoScreen() {
 
         {state.kind === 'choose' && (
           <View>
-            {!aiConfigured() && (
+            {!aiReady() && (
               <View style={s.notice}>
                 <Text style={s.noticeText}>
                   {onDevice
-                    ? __DEV__
-                      ? 'Photos are recognized on your phone, no internet needed. For detailed estimates of mixed meals, add a Gemini API key (see .env.example).'
+                    ? cloudConfigured
+                      ? 'Photos are recognized on your phone, no internet needed. Sign in on the Account tab (free) for detailed AI estimates of mixed meals.'
                       : 'Photos are recognized on your phone, no internet needed.'
-                    : aiErrorMessage('no_key')}
+                    : aiErrorMessage(cloudConfigured ? 'signin' : 'no_key')}
                 </Text>
               </View>
             )}
@@ -321,7 +325,7 @@ export default function PhotoScreen() {
                 ? 'Works offline: your phone recognizes the dish and suggests a typical portion.'
                 : 'Photos taken offline are saved and analyzed when you\u2019re back online.'}
             </Text>
-            {aiConfigured() && (
+            {aiReady() && (
               <View style={s.privacy}>
                 <Ionicons name="shield-checkmark-outline" size={15} color={colors.mute} />
                 <Text style={[s.hint, { flex: 1, marginTop: 0 }]}>
