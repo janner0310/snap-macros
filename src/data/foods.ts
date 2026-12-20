@@ -3,6 +3,8 @@
 // portion in grams, used as the default amount when logging. Filipino dishes and
 // fast food are in foodsPh.ts.
 import { FOODS_PH } from './foodsPh';
+import type { Micros } from '@/lib/micros';
+import { KEY } from './keyNutrients';
 import { EXTRA } from './nutrients';
 
 export type Food = {
@@ -19,6 +21,8 @@ export type Food = {
   fiber?: number;
   sugar?: number;
   sodium?: number; // mg
+  /** Key nutrients per 100 g (saturated fat, cholesterol, potassium, calcium, iron, vitamin C); from keyNutrients.ts. */
+  micros?: Micros;
 };
 
 const BASIC: Food[] = [
@@ -107,7 +111,12 @@ const BASIC_ALIASES: Record<string, string> = {
 
 const withExtras = (f: Food): Food => {
   const x = EXTRA[f.name];
-  return x ? { ...f, fiber: x[0], sugar: x[1], sodium: x[2] } : f;
+  const k = KEY[f.name];
+  return {
+    ...f,
+    ...(x ? { fiber: x[0], sugar: x[1], sodium: x[2] } : {}),
+    ...(k ? { micros: { satFat: k[0], cholesterol: k[1], potassium: k[2], calcium: k[3], iron: k[4], vitC: k[5] } } : {}),
+  };
 };
 
 export const FOODS: Food[] = [...BASIC.map((f) => ({ ...f, aliases: f.aliases ?? BASIC_ALIASES[f.name] })), ...FOODS_PH].map(withExtras);

@@ -81,6 +81,11 @@ alter table public.products add column if not exists fiber real;
 alter table public.products add column if not exists sugar real;
 alter table public.products add column if not exists sodium real;
 
+-- Added later: fat types, cholesterol, minerals and vitamins as a small JSON object
+-- (see src/lib/micros.ts). NULL means unknown. Safe to run again.
+alter table public.entries add column if not exists micros text;
+alter table public.products add column if not exists micros text;
+
 -- Let signed-in users reach the tables through the Data API (row level security
 -- below still limits each person to their own rows).
 grant select, insert, update, delete on public.entries, public.settings, public.products to authenticated;

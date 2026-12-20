@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Profile, WeighIn } from '@/lib/plan';
 import { cleanMeals, type SavedMeal } from '@/lib/meals';
 import { cleanMe, type Me } from '@/lib/me';
+import { scaleMicrosJson } from '@/lib/micros';
 import { cleanList, type Supplement } from '@/lib/supplements';
 import type { Slot } from '@/theme';
 
@@ -21,6 +22,8 @@ export type Entry = {
   fiber?: number | null; // g
   sugar?: number | null; // g
   sodium?: number | null; // mg
+  /** Fat types, cholesterol, minerals and vitamins as JSON (see lib/micros); null when unknown. */
+  micros?: string | null;
 };
 
 export type Goals = { kcal: number; protein: number; carbs: number; fat: number };
@@ -42,12 +45,13 @@ export type Product = {
   fiber?: number | null; // g per 100 g
   sugar?: number | null; // g per 100 g
   sodium?: number | null; // mg per 100 g
+  micros?: string | null; // JSON, per 100 g
 };
 
 /** A meal photo taken offline, waiting to be analyzed when the phone is back online. */
 export type PendingPhoto = { id: string; fileUri: string; date: string; slot: string; ts: number };
 
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 // --- Change notifications (cloud sync listens to these to back up soon after an edit) ---
 type Listener = () => void;
@@ -144,6 +148,14 @@ export async function migrate(db: SQLiteDatabase) {
     `);
     v = 5;
   }
+  if (v === 5) {
+    // Fat types, cholesterol, minerals and vitamins, as one JSON column (NULL = unknown).
+    await db.execAsync(`
+      ALTER TABLE entries ADD COLUMN micros TEXT;
+      ALTER TABLE products ADD COLUMN micros TEXT;
+    `);
+    v = 6;
+  }
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }
 
@@ -175,8 +187,8 @@ export function getCachedProduct(db: SQLiteDatabase, barcode: string) {
 
 export async function saveProduct(db: SQLiteDatabase, p: Product) {
   await db.runAsync(
-    `INSERT OR REPLACE INTO products (barcode, name, brand, kcal, protein, carbs, fat, serving, servingLabel, source, fetchedAt, fiber, sugar, sodium, updated_at, dirty)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    `INSERT OR REPLACE INTO products (barcode, name, brand, kcal, protein, carbs, fat, serving, servingLabel, source, fetchedAt, fiber, sugar, sodium, micros, updated_at, dirty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     [
       p.barcode,
       p.name,
@@ -192,6 +204,7 @@ export async function saveProduct(db: SQLiteDatabase, p: Product) {
       p.fiber ?? null,
       p.sugar ?? null,
       p.sodium ?? null,
+      p.micros ?? null,
       Date.now(),
     ],
   );
@@ -202,9 +215,26 @@ export const newId = () => Date.now().toString(36) + Math.random().toString(36).
 
 export async function addEntry(db: SQLiteDatabase, e: Entry) {
   await db.runAsync(
-    `INSERT INTO entries (id, date, ts, slot, name, grams, kcal, protein, carbs, fat, source, fiber, sugar, sodium, updated_at, deleted, dirty)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1)`,
-    [e.id, e.date, e.ts, e.slot, e.name, e.grams, e.kcal, e.protein, e.carbs, e.fat, e.source, e.fiber ?? null, e.sugar ?? null, e.sodium ?? null, Date.now()],
+    `INSERT INTO entries (id, date, ts, slot, name, grams, kcal, protein, carbs, fat, source, fiber, sugar, sodium, micros, updated_at, deleted, dirty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1)`,
+    [
+      e.id,
+      e.date,
+      e.ts,
+      e.slot,
+      e.name,
+      e.grams,
+      e.kcal,
+      e.protein,
+      e.carbs,
+      e.fat,
+      e.source,
+      e.fiber ?? null,
+      e.sugar ?? null,
+      e.sodium ?? null,
+      e.micros ?? null,
+      Date.now(),
+    ],
   );
   changed();
 }
@@ -225,7 +255,7 @@ export async function updateEntry(db: SQLiteDatabase, e: Entry, change: { slot?:
   const sc = (v: number) => Math.round(v * f * 10) / 10;
   const scOpt = (v: number | null | undefined, digits = 10) => (v == null ? null : Math.round(v * f * digits) / digits);
   await db.runAsync(
-    `UPDATE entries SET slot = ?, grams = ?, kcal = ?, protein = ?, carbs = ?, fat = ?, fiber = ?, sugar = ?, sodium = ?, updated_at = ?, dirty = 1
+    `UPDATE entries SET slot = ?, grams = ?, kcal = ?, protein = ?, carbs = ?, fat = ?, fiber = ?, sugar = ?, sodium = ?, micros = ?, updated_at = ?, dirty = 1
      WHERE id = ?`,
     [
       change.slot ?? e.slot,
@@ -237,6 +267,7 @@ export async function updateEntry(db: SQLiteDatabase, e: Entry, change: { slot?:
       scOpt(e.fiber),
       scOpt(e.sugar),
       scOpt(e.sodium, 1),
+      f === 1 ? (e.micros ?? null) : scaleMicrosJson(e.micros, f),
       Date.now(),
       e.id,
     ],

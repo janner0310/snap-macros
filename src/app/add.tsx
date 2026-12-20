@@ -8,6 +8,7 @@ import { searchFoods, type Food } from '@/data/foods';
 import { addEntry, getMeals, logItems, newId, recentFoods, saveMeals, type Entry } from '@/db';
 import { confirmDestructive } from '@/lib/confirm';
 import { mealTotals, type SavedMeal } from '@/lib/meals';
+import { microsJson, scaleMicros } from '@/lib/micros';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
 import { cap, colors, SLOTS, type Slot } from '@/theme';
 
@@ -56,6 +57,7 @@ export default function AddFood() {
       fiber: picked.fiber == null ? null : r1(calc(picked.fiber)),
       sugar: picked.sugar == null ? null : r1(calc(picked.sugar)),
       sodium: picked.sodium == null ? null : r0(calc(picked.sodium)),
+      micros: microsJson(scaleMicros(picked.micros ?? {}, g / 100)),
       source: 'database',
     });
   };
@@ -217,6 +219,7 @@ export default function AddFood() {
                     fiber: e.fiber,
                     sugar: e.sugar,
                     sodium: e.sodium,
+                    micros: e.micros ?? null,
                     source: e.source,
                   })
                 }

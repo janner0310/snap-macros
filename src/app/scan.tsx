@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addEntry, newId, saveProduct, type Product } from '@/db';
+import { scaleMicrosJson } from '@/lib/micros';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
 import { lookupBarcode } from '@/lib/products';
 import { colors, SLOTS, type Slot } from '@/theme';
@@ -86,6 +87,7 @@ export default function Scan() {
       fiber: p.fiber == null ? null : r1(p.fiber * f),
       sugar: p.sugar == null ? null : r1(p.sugar * f),
       sodium: p.sodium == null ? null : Math.round(p.sodium * f),
+      micros: scaleMicrosJson(p.micros, f),
       source: 'barcode',
     });
     router.dismissAll();

@@ -8,6 +8,8 @@
 // key. That's fine for a personal build; before publishing on Google Play, move this
 // call behind a backend function so the key stays on a server.
 
+import { cleanMicros, MICROS, type Micros } from '@/lib/micros';
+
 export type AiItem = {
   name: string;
   portion: string;
@@ -19,6 +21,8 @@ export type AiItem = {
   fiber: number | null; // g
   sugar: number | null; // g
   sodium: number | null; // mg
+  /** Fat types, cholesterol, minerals and vitamins for the grams; keys the model left out are unknown. */
+  micros: Micros;
   confidence: 'high' | 'medium' | 'low' | '';
 };
 
@@ -33,6 +37,12 @@ const GEMINI_MODEL = process.env.EXPO_PUBLIC_GEMINI_MODEL || 'gemini-3.5-flash-l
 
 export const aiConfigured = () => GEMINI_KEY.length > 0;
 
+// Which unit each extra nutrient is asked in, built from the list so it can't drift.
+const MICRO_KEYS = MICROS.map((m) => `"${m.key}":0`).join(',');
+const MICRO_UNITS = (['g', 'mg', 'µg'] as const)
+  .map((u) => `${MICROS.filter((m) => m.unit === u).map((m) => m.key).join(', ')} in ${u === 'µg' ? 'micrograms' : u === 'mg' ? 'milligrams' : 'grams'}`)
+  .join('; ');
+
 const PROMPT = `You are a sports nutrition estimator inside a food logging app for gym goers.
 Identify every food, drink or supplement in the input and estimate its nutrition.
 Rules:
@@ -43,8 +53,9 @@ Rules:
 - ask: one short question about likely hidden calories (cooking oil, sugar, milk type), or "" if none.
 - If there is no food or drink, return an empty items list and explain in ask.
 Reply with only this JSON:
-{"title":"short meal name","kind":"meal|drink|supplement|packaged","items":[{"name":"","portion":"e.g. 1 cup","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium":0,"confidence":"high|medium|low"}],"ask":""}
-All nutrient values are for the item's estimated grams. Protein, carbs, fat, fiber and sugar are in grams; sodium is in milligrams.`;
+{"title":"short meal name","kind":"meal|drink|supplement|packaged","items":[{"name":"","portion":"e.g. 1 cup","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium":0,"nutrients":{${MICRO_KEYS}},"confidence":"high|medium|low"}],"ask":""}
+All nutrient values are for the item's estimated grams. Protein, carbs, fat, fiber and sugar are in grams; sodium is in milligrams.
+In nutrients: ${MICRO_UNITS}. Vitamin A is RAE and folate is DFE. Leave out any nutrient you can't reasonably estimate.`;
 
 const num = (v: unknown) => {
   const x = typeof v === 'string' ? parseFloat(v) : typeof v === 'number' ? v : NaN;
@@ -76,6 +87,7 @@ export function parseAiJson(text: string): AiResult | null {
     fiber: opt(it?.fiber),
     sugar: opt(it?.sugar),
     sodium: opt(it?.sodium),
+    micros: cleanMicros(it?.nutrients),
     confidence: ['high', 'medium', 'low'].includes(it?.confidence) ? it.confidence : '',
   }));
   return {

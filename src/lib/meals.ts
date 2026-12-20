@@ -1,5 +1,6 @@
 // Saved meals ("My meals"): a named group of foods you can log again in one tap. Pure, no I/O.
 import type { Entry } from '@/db';
+import { microsJson, readMicros } from '@/lib/micros';
 
 export type MealItem = Omit<Entry, 'id' | 'date' | 'ts' | 'slot'>;
 export type SavedMeal = { id: string; name: string; items: MealItem[] };
@@ -15,6 +16,7 @@ export const toItem = (e: Entry): MealItem => ({
   fiber: e.fiber ?? null,
   sugar: e.sugar ?? null,
   sodium: e.sodium ?? null,
+  micros: e.micros ?? null,
   source: e.source,
 });
 
@@ -63,6 +65,7 @@ export function cleanMeals(raw: unknown): SavedMeal[] {
           fiber: o(i.fiber),
           sugar: o(i.sugar),
           sodium: o(i.sodium),
+          micros: typeof i.micros === 'string' ? microsJson(readMicros(i.micros)) : null,
           source: typeof i.source === 'string' ? i.source : 'manual',
         })),
     }))

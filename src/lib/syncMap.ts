@@ -1,5 +1,6 @@
 // Pure helpers for cloud sync: map rows between the phone's SQLite tables and the
 // Supabase tables, and decide which copy wins. No I/O here, so it's easy to test.
+import { microsJson, readMicros } from '@/lib/micros';
 
 export type LocalEntry = {
   id: string;
@@ -18,6 +19,7 @@ export type LocalEntry = {
   fiber: number | null;
   sugar: number | null;
   sodium: number | null;
+  micros: string | null;
 };
 
 export type LocalSetting = { key: string; value: string; updated_at: number };
@@ -38,6 +40,7 @@ export type LocalProduct = {
   fiber: number | null;
   sugar: number | null;
   sodium: number | null;
+  micros: string | null;
 };
 
 const n = (v: unknown, d = 0) => {
@@ -66,6 +69,7 @@ export const entryToRemote = (e: LocalEntry, userId: string) => ({
   fiber: e.fiber ?? null,
   sugar: e.sugar ?? null,
   sodium: e.sodium ?? null,
+  micros: e.micros ?? null,
 });
 
 export const entryFromRemote = (r: any): LocalEntry | null => {
@@ -87,6 +91,7 @@ export const entryFromRemote = (r: any): LocalEntry | null => {
     fiber: nn(r.fiber),
     sugar: nn(r.sugar),
     sodium: nn(r.sodium),
+    micros: microsJson(readMicros(r.micros)),
   };
 };
 
@@ -112,6 +117,7 @@ export const productToRemote = (p: LocalProduct, userId: string) => ({
   fiber: p.fiber ?? null,
   sugar: p.sugar ?? null,
   sodium: p.sodium ?? null,
+  micros: p.micros ?? null,
 });
 
 export const productFromRemote = (r: any): LocalProduct | null => {
@@ -132,6 +138,7 @@ export const productFromRemote = (r: any): LocalProduct | null => {
     fiber: nn(r.fiber),
     sugar: nn(r.sugar),
     sodium: nn(r.sodium),
+    micros: microsJson(readMicros(r.micros)),
   };
 };
 
@@ -146,11 +153,11 @@ export const pullFrom = (cursorIso: string | null, overlapMs = 120000) => {
   return Number.isFinite(t) ? new Date(Math.max(0, t - overlapMs)).toISOString() : '1970-01-01T00:00:00.000Z';
 };
 
-const EXTRA_KEYS = ['fiber', 'sugar', 'sodium'] as const;
+const EXTRA_KEYS = ['fiber', 'sugar', 'sodium', 'micros'] as const;
 
-/** True when the cloud tables don't have the fiber/sugar/sodium columns yet (schema.sql not re-run). */
+/** True when the cloud tables don't have the fiber/sugar/sodium/micros columns yet (schema.sql not re-run). */
 export const isMissingExtrasError = (message: string | undefined) =>
-  !!message && /fiber|sugar|sodium/i.test(message) && /column|schema/i.test(message);
+  !!message && /fiber|sugar|sodium|micros/i.test(message) && /column|schema/i.test(message);
 
 /** The same rows without the extra nutrient fields, for cloud tables that predate them. */
 export const withoutExtras = (rows: object[]) =>

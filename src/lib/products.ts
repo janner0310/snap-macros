@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { getCachedProduct, saveProduct, type Product } from '@/db';
+import { MICROS, microsJson, type MicroKey, type Micros } from '@/lib/micros';
 
 // Open Food Facts asks apps to identify themselves with a custom User-Agent
 // ("AppName/Version (contact)"). Add a contact address here before publishing.
@@ -16,6 +17,44 @@ const n = (v: unknown) => {
   const x = typeof v === 'string' ? parseFloat(v) : typeof v === 'number' ? v : NaN;
   return Number.isFinite(x) && x >= 0 ? x : 0;
 };
+
+// Open Food Facts nutriment names for our nutrients. Its _100g values are in grams.
+const OFF_MICROS: Record<MicroKey, string> = {
+  satFat: 'saturated-fat',
+  transFat: 'trans-fat',
+  polyFat: 'polyunsaturated-fat',
+  monoFat: 'monounsaturated-fat',
+  cholesterol: 'cholesterol',
+  potassium: 'potassium',
+  calcium: 'calcium',
+  iron: 'iron',
+  magnesium: 'magnesium',
+  zinc: 'zinc',
+  phosphorus: 'phosphorus',
+  vitA: 'vitamin-a',
+  vitC: 'vitamin-c',
+  vitD: 'vitamin-d',
+  vitE: 'vitamin-e',
+  vitK: 'vitamin-k',
+  thiamin: 'vitamin-b1',
+  riboflavin: 'vitamin-b2',
+  niacin: 'vitamin-pp',
+  vitB6: 'vitamin-b6',
+  folate: 'vitamin-b9',
+  vitB12: 'vitamin-b12',
+};
+const FROM_GRAMS = { g: 1, mg: 1000, 'µg': 1e6 } as const;
+
+/** Fat types, cholesterol, minerals and vitamins per 100 g, in our units. */
+export function offMicros(nu: Record<string, unknown>): Micros {
+  const out: Micros = {};
+  for (const m of MICROS) {
+    const v = nu[`${OFF_MICROS[m.key]}_100g`];
+    const x = typeof v === 'string' ? parseFloat(v) : v;
+    if (typeof x === 'number' && Number.isFinite(x) && x >= 0) out[m.key] = x * FROM_GRAMS[m.unit];
+  }
+  return out;
+}
 
 /** Turn an Open Food Facts product into our Product shape (per 100 g). */
 export function parseOffProduct(barcode: string, p: any): Product | null {
@@ -44,6 +83,7 @@ export function parseOffProduct(barcode: string, p: any): Product | null {
     fiber: opt(nu['fiber_100g']),
     sugar: opt(nu['sugars_100g']),
     sodium: sodiumG == null ? null : Math.round(sodiumG * 1000),
+    micros: microsJson(offMicros(nu)),
   };
 }
 

@@ -21,6 +21,7 @@ import { extrasText, Macros } from '@/components/Macros';
 import { addEntry, addPendingPhoto, getPendingPhoto, newId, removePendingPhoto } from '@/db';
 import { aiConfigured, aiErrorMessage, analyzeFood, type AiResult } from '@/lib/ai';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
+import { microsJson, scaleMicros, type Micros } from '@/lib/micros';
 import { recognizeFood, recognizerAvailable, warmUpRecognizer } from '@/lib/foodRecognizer';
 import { guessToItem, type Guess } from '@/lib/guess';
 import { deletePhoto, readPhotoBase64, storePendingPhoto, toJpegBase64 } from '@/lib/photos';
@@ -38,6 +39,7 @@ type Item = {
   fiber?: number | null;
   sugar?: number | null;
   sodium?: number | null;
+  micros?: Micros;
   conf: string;
 };
 
@@ -81,14 +83,15 @@ const toItems = (r: AiResult): Item[] =>
     fiber: i.fiber,
     sugar: i.sugar,
     sodium: i.sodium,
+    micros: i.micros,
     conf: i.confidence,
   }));
 
 const EXTRAS: Omit<Item, 'g'>[] = [
   { name: '1 tbsp oil', portion: '', g0: 14, kcal: 124, protein: 0, carbs: 0, fat: 14, fiber: 0, sugar: 0, sodium: 0, conf: '' },
-  { name: '1 tbsp butter', portion: '', g0: 14, kcal: 102, protein: 0.1, carbs: 0, fat: 11.5, fiber: 0, sugar: 0, sodium: 90, conf: '' },
+  { name: '1 tbsp butter', portion: '', g0: 14, kcal: 102, protein: 0.1, carbs: 0, fat: 11.5, fiber: 0, sugar: 0, sodium: 90, micros: { satFat: 7.3, transFat: 0.5, monoFat: 3, polyFat: 0.4, cholesterol: 30, vitA: 96 }, conf: '' },
   { name: '1 tsp sugar', portion: '', g0: 4, kcal: 16, protein: 0, carbs: 4, fat: 0, fiber: 0, sugar: 4, sodium: 0, conf: '' },
-  { name: '1 tbsp mayo', portion: '', g0: 14, kcal: 94, protein: 0.1, carbs: 0.1, fat: 10.3, fiber: 0, sugar: 0.1, sodium: 88, conf: '' },
+  { name: '1 tbsp mayo', portion: '', g0: 14, kcal: 94, protein: 0.1, carbs: 0.1, fat: 10.3, fiber: 0, sugar: 0.1, sodium: 88, micros: { satFat: 1.6, monoFat: 2.4, polyFat: 5.9, cholesterol: 6 }, conf: '' },
 ];
 
 export default function PhotoScreen() {
@@ -260,6 +263,7 @@ export default function PhotoScreen() {
           fiber: it.fiber == null ? null : r1(it.fiber * f),
           sugar: it.sugar == null ? null : r1(it.sugar * f),
           sodium: it.sodium == null ? null : Math.round(it.sodium * f),
+          micros: microsJson(scaleMicros(it.micros ?? {}, f)),
           source: 'photo',
         });
       }
