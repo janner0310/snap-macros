@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bar } from '@/components/Bar';
@@ -13,8 +13,11 @@ import {
   deleteEntry,
   entriesForDate,
   getGoals,
+  getMe,
   getMeals,
+  getProfile,
   getSupplements,
+  getWelcome,
   listPendingPhotos,
   loggedDates,
   logItems,
@@ -28,6 +31,7 @@ import { coachLine, fiberGoal, SODIUM_LIMIT } from '@/lib/coach';
 import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, r0, ymd } from '@/lib/dates';
 import { greeting, streak, weekStart } from '@/lib/stats';
+import { firstName } from '@/lib/me';
 import { mealName, mealTotals, sameFoods, toItem, type SavedMeal } from '@/lib/meals';
 import { doseGrams, doseText, supplementLabel, type Supplement } from '@/lib/supplements';
 import { useSyncStatus } from '@/lib/sync';
@@ -51,6 +55,9 @@ export default function Today() {
   const [toggling, setToggling] = useState(false);
   const [yesterday, setYesterday] = useState<Entry[]>([]);
   const [savedMeals, setSavedMeals] = useState<SavedMeal[]>([]);
+  const [name, setName] = useState('');
+  // First open: 'welcome' until the welcome flow has been opened; 'finish' while it isn't done and there's no plan.
+  const [setup, setSetup] = useState<'welcome' | 'finish' | null>(null);
   const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
 
   // Opening Today from the Progress screen jumps to that day (`at` makes each tap count, even for the same day).
@@ -61,7 +68,7 @@ export default function Today() {
   }
 
   const load = useCallback(async () => {
-    const [e, g, p, l, sp, y, m] = await Promise.all([
+    const [e, g, p, l, sp, y, m, me, welcome, profile] = await Promise.all([
       entriesForDate(db, date),
       getGoals(db),
       listPendingPhotos(db),
@@ -69,7 +76,12 @@ export default function Today() {
       getSupplements(db),
       entriesForDate(db, addDays(date, -1)),
       getMeals(db),
+      getMe(db),
+      getWelcome(db),
+      getProfile(db),
     ]);
+    setName(firstName(me.name));
+    setSetup(profile ? null : welcome === null ? 'welcome' : welcome === 'seen' ? 'finish' : null);
     setSupps(sp);
     setYesterday(y);
     setSavedMeals(m);
@@ -84,6 +96,11 @@ export default function Today() {
       load();
     }, [load]),
   );
+
+  // A brand-new user gets the welcome flow once.
+  useEffect(() => {
+    if (setup === 'welcome') router.push('/welcome');
+  }, [setup]);
 
   const t = entries.reduce(
     (a, e) => ({
@@ -176,7 +193,7 @@ export default function Today() {
         <View style={[s.band, { paddingTop: insets.top + 14 }]}>
           <View style={s.top}>
             <View style={{ flex: 1 }}>
-              <Text style={s.hello}>{isToday ? greeting() : 'Looking back'}</Text>
+              <Text style={s.hello}>{isToday ? `${greeting()}${name ? `, ${name}` : ''}` : 'Looking back'}</Text>
               <Text style={s.dateTitle}>{dateTitle}</Text>
             </View>
             {streakDays > 0 && (
@@ -290,6 +307,19 @@ export default function Today() {
             <QuickBtn icon="barcode-outline" label="Scan" bg={colors.card} fg={colors.ink} iconColor={colors.accent} onPress={() => add('/scan')} />
             <QuickBtn icon="search" label="Search" bg={colors.card} fg={colors.ink} iconColor={colors.accent} onPress={() => add('/add')} />
           </View>
+
+          {setup === 'finish' && (
+            <Pressable style={({ pressed }) => [s.setup, pressed && { opacity: 0.8 }]} onPress={() => router.push('/welcome')} accessibilityRole="button">
+              <View style={s.setupIcon}>
+                <Ionicons name="rocket-outline" size={20} color={colors.accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.setupTitle}>Finish setting up</Text>
+                <Text style={s.setupText}>Answer a few quick questions and get calories and macros made for you.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.accent} />
+            </Pressable>
+          )}
 
           {/* Meals */}
           <Text style={s.section}>Meals</Text>
@@ -561,6 +591,10 @@ const s = StyleSheet.create({
   qOutlined: { borderWidth: 1, borderColor: colors.line },
   qText: { fontWeight: '700', fontSize: 14 },
 
+  setup: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.accentSoft, borderRadius: 16, padding: 14, marginBottom: 16 },
+  setupIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  setupTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  setupText: { fontSize: 13, color: colors.mute, marginTop: 2 },
   section: { fontSize: 18, fontWeight: '800', color: colors.ink, marginBottom: 10 },
   meal: { backgroundColor: colors.card, borderRadius: 18, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: colors.line },
   mealHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },

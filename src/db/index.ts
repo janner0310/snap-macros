@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Profile, WeighIn } from '@/lib/plan';
 import { cleanMeals, type SavedMeal } from '@/lib/meals';
+import { cleanMe, type Me } from '@/lib/me';
 import { cleanList, type Supplement } from '@/lib/supplements';
 import type { Slot } from '@/theme';
 
@@ -359,6 +360,37 @@ export async function saveProfile(db: SQLiteDatabase, p: Profile) {
   changed();
 }
 
+// --- About me and first-open setup ---
+
+export async function getMe(db: SQLiteDatabase): Promise<Me> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'me'");
+  try {
+    return cleanMe(row?.value ? JSON.parse(row.value) : null);
+  } catch {
+    return cleanMe(null);
+  }
+}
+
+export async function saveMe(db: SQLiteDatabase, me: Me) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('me', ?, ?, 1)", [JSON.stringify(me), Date.now()]);
+  changed();
+}
+
+/** Welcome flow state: null (never opened), 'seen' (opened, not finished) or 'done'. */
+export type WelcomeState = 'seen' | 'done' | null;
+
+export async function getWelcome(db: SQLiteDatabase): Promise<WelcomeState> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'welcome'");
+  return row?.value === 'done' ? 'done' : row?.value === 'seen' ? 'seen' : null;
+}
+
+export async function setWelcome(db: SQLiteDatabase, v: Exclude<WelcomeState, null>) {
+  // Never step back from done to seen.
+  if (v === 'seen' && (await getWelcome(db)) === 'done') return;
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('welcome', ?, ?, 1)", [v, Date.now()]);
+  changed();
+}
+
 /** All weigh-ins, oldest first. */
 export async function listWeighIns(db: SQLiteDatabase): Promise<WeighIn[]> {
   const rows = await db.getAllAsync<{ key: string; value: string }>(
@@ -376,7 +408,7 @@ export async function listWeighIns(db: SQLiteDatabase): Promise<WeighIn[]> {
 export async function saveWeighIn(db: SQLiteDatabase, date: string, kg: number) {
   await db.runAsync('INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES (?, ?, ?, 1)', [
     `weight:${date}`,
-    String(Math.round(kg * 10) / 10),
+    String(Math.round(kg * 100) / 100),
     Date.now(),
   ]);
   changed();

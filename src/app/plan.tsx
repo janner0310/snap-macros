@@ -1,20 +1,44 @@
 // Goal setup: body profile in, daily calorie and macro targets out.
+// Also where the welcome flow's answers (day job, gym days, eating style, health check) can be changed later.
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { getProfile, listWeighIns, saveGoals, saveProfile, saveWeighIn } from '@/db';
+import { getMe, getProfile, listWeighIns, saveGoals, saveProfile, saveWeighIn } from '@/db';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { endOfMonthAfter, monthsBetween, monthYear, r0, r1, weeksFromNow, ymd } from '@/lib/dates';
-import { ACTIVITIES, checkProfile, makePlan, maxPace, PACES, paceForDate, type Activity, type GoalType, type Profile, type Sex } from '@/lib/plan';
+import { endOfMonthAfter, monthsBetween, monthYear, r0, weeksFromNow, ymd } from '@/lib/dates';
+import {
+  activityFor,
+  CARE,
+  careLimits,
+  checkProfile,
+  JOBS,
+  jobDaysFor,
+  MACRO_STYLES,
+  makePlan,
+  maxPace,
+  PACES,
+  paceForDate,
+  type Care,
+  type GoalType,
+  type Job,
+  type MacroStyle,
+  type Profile,
+  type Sex,
+} from '@/lib/plan';
+import { cmToFtIn, ftInToCm, showPace, showWeight, weightFrom, weightIn, weightUnit, type Units } from '@/lib/units';
 import { colors } from '@/theme';
 
 type Form = {
   sex: Sex;
   age: string;
-  height: string;
+  cm: string;
+  ft: string;
+  inch: string;
+  /** Weights are typed in the person's unit (kg or lb). */
   weight: string;
-  activity: Activity;
+  job: Job;
+  gymDays: number;
   goal: GoalType;
   goalWeight: string;
   pace: number;
@@ -22,6 +46,8 @@ type Form = {
   byDate: boolean;
   /** The target month, counted from this month (1 = next month). */
   months: number;
+  style: MacroStyle;
+  care: Care[];
 };
 
 const MAX_MONTHS = 60;
@@ -33,54 +59,91 @@ const num = (v: string) => {
 
 export default function PlanSetup() {
   const db = useSQLiteContext();
-  const [f, setF] = useState<Form>({ sex: 'male', age: '', height: '', weight: '', activity: 'moderate', goal: 'lose', goalWeight: '', pace: 0.5, byDate: false, months: 6 });
+  const [units, setUnits] = useState<Units>('metric');
+  const [f, setF] = useState<Form>({
+    sex: 'male',
+    age: '',
+    cm: '',
+    ft: '',
+    inch: '',
+    weight: '',
+    job: 'sitting',
+    gymDays: 3,
+    goal: 'lose',
+    goalWeight: '',
+    pace: 0.5,
+    byDate: false,
+    months: 6,
+    style: 'balanced',
+    care: [],
+  });
   const [tried, setTried] = useState(false);
   // Weight already on record when the screen opened; only a changed weight is logged as a new weigh-in.
   const [recorded, setRecorded] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
-      const [p, weights] = await Promise.all([getProfile(db), listWeighIns(db)]);
+      const [p, weights, me] = await Promise.all([getProfile(db), listWeighIns(db), getMe(db)]);
+      const u = me.units;
+      setUnits(u);
+      const w = (kg: number) => String(weightIn(kg, u));
       const latest = weights[weights.length - 1]?.kg;
-      if (latest) setRecorded(String(latest));
+      if (latest) setRecorded(w(latest));
       if (p) {
+        const h = cmToFtIn(p.heightCm);
+        const jd = p.job != null && p.gymDays != null ? { job: p.job, gymDays: p.gymDays } : jobDaysFor(p.activity);
         setF({
           sex: p.sex,
           age: String(p.age),
-          height: String(p.heightCm),
-          weight: String(latest ?? p.weightKg),
-          activity: p.activity,
+          cm: String(Math.round(p.heightCm)),
+          ft: String(h.ft),
+          inch: String(h.in),
+          weight: w(latest ?? p.weightKg),
+          ...jd,
           goal: p.goal,
-          goalWeight: p.goal === 'maintain' ? '' : String(p.goalWeightKg),
+          goalWeight: p.goal === 'maintain' ? '' : w(p.goalWeightKg),
           pace: p.paceKgPerWeek || 0.5,
           byDate: !!p.targetDate,
           months: p.targetDate ? Math.min(MAX_MONTHS, Math.max(1, monthsBetween(ymd(new Date()), p.targetDate))) : 6,
+          style: p.macroStyle ?? 'balanced',
+          care: p.care ?? [],
         });
-      } else if (latest) setF((x) => ({ ...x, weight: String(latest) }));
+      } else if (latest) setF((x) => ({ ...x, weight: w(latest) }));
     })();
   }, [db]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const pickGoal = (g: GoalType) =>
     setF((x) => ({ ...x, goal: g, pace: g === 'maintain' ? 0 : PACES[g].some((p) => p.kg === x.pace) ? x.pace : 0.25 }));
+  const toggleCare = (c: Care) => set('care', f.care.includes(c) ? f.care.filter((x) => x !== c) : [...f.care, c]);
 
   const today = ymd(new Date());
   const targetDate = endOfMonthAfter(today, f.months);
-  const weightKg = num(f.weight);
-  const useDate = f.byDate && f.goal !== 'maintain';
-  const target = useDate && num(f.goalWeight) > 0 ? paceForDate(f.goal, weightKg, num(f.goalWeight), targetDate, today) : null;
+  const heightCm = units === 'metric' ? num(f.cm) : ftInToCm(num(f.ft), num(f.inch));
+  const weightKg = Math.round(weightFrom(num(f.weight), units) * 100) / 100;
+  const goalKg = Math.round(weightFrom(num(f.goalWeight), units) * 100) / 100;
+  const care = f.sex === 'male' ? f.care.filter((c) => c !== 'pregnant') : f.care;
+  const limits = careLimits(care);
+  const goal: GoalType = limits.goals.includes(f.goal) ? f.goal : 'maintain';
+  const useDate = f.byDate && goal !== 'maintain';
+  const target = useDate && goalKg > 0 ? paceForDate(goal, weightKg, goalKg, targetDate, today) : null;
+  const safeMax = target ? Math.min(target.max, limits.pace) : 0;
   const profile: Profile = {
     sex: f.sex,
     age: Math.round(num(f.age)),
-    heightCm: num(f.height),
+    heightCm: Math.round(heightCm * 10) / 10,
     weightKg,
-    activity: f.activity,
-    goal: f.goal,
-    goalWeightKg: f.goal === 'maintain' ? weightKg : num(f.goalWeight),
-    paceKgPerWeek: f.goal === 'maintain' ? 0 : useDate ? (target?.pace ?? maxPace(f.goal, weightKg)) : f.pace,
+    activity: activityFor(f.job, f.gymDays),
+    goal,
+    goalWeightKg: goal === 'maintain' ? weightKg : goalKg,
+    paceKgPerWeek: goal === 'maintain' ? 0 : Math.min(useDate ? (target?.pace ?? maxPace(goal, weightKg)) : f.pace, limits.pace),
     ...(useDate ? { targetDate } : {}),
+    macroStyle: f.style,
+    job: f.job,
+    gymDays: f.gymDays,
+    care,
   };
-  const problems = checkProfile(profile);
+  const problems = checkProfile(profile, units);
   const plan = problems.length === 0 ? makePlan(profile) : null;
 
   const save = async () => {
@@ -93,10 +156,9 @@ export default function PlanSetup() {
     else router.replace('/goals');
   };
 
-  const goalDate =
-    plan?.weeksToGoal != null
-      ? weeksFromNow(plan.weeksToGoal, 'long')
-      : null;
+  const goalDate = plan?.weeksToGoal != null ? weeksFromNow(plan.weeksToGoal, 'long') : null;
+  const wu = weightUnit(units);
+  const paces = goal === 'maintain' ? [] : PACES[goal].filter((p) => p.kg <= limits.pace);
 
   return (
     <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
@@ -107,44 +169,87 @@ export default function PlanSetup() {
 
       <View style={s.three}>
         <Field label="Age" unit="yrs" value={f.age} onChange={(v) => set('age', v)} />
-        <Field label="Height" unit="cm" value={f.height} onChange={(v) => set('height', v)} />
-        <Field label="Weight" unit="kg" value={f.weight} onChange={(v) => set('weight', v)} decimal />
+        <Field label="Weight" unit={wu} value={f.weight} onChange={(v) => set('weight', v)} decimal />
+      </View>
+      <View style={s.three}>
+        {units === 'metric' ? (
+          <Field label="Height" unit="cm" value={f.cm} onChange={(v) => set('cm', v)} />
+        ) : (
+          <>
+            <Field label="Height" unit="ft" value={f.ft} onChange={(v) => set('ft', v)} />
+            <Field label=" " unit="in" value={f.inch} onChange={(v) => set('inch', v)} a11y="Height, inches" />
+          </>
+        )}
       </View>
 
-      <Text style={s.label}>How active are you?</Text>
-      {ACTIVITIES.map((a) => (
-        <Pressable key={a.key} style={[s.option, f.activity === a.key && s.optionOn]} onPress={() => set('activity', a.key)}>
-          <View style={[s.radio, f.activity === a.key && s.radioOn]} />
+      <Text style={s.label}>Your day job or school</Text>
+      {JOBS.map((j) => (
+        <Pressable key={j.key} style={[s.option, f.job === j.key && s.optionOn]} onPress={() => set('job', j.key)}>
+          <View style={[s.radio, f.job === j.key && s.radioOn]} />
           <View style={{ flex: 1 }}>
-            <Text style={s.optionTitle}>{a.label}</Text>
-            <Text style={s.optionDetail}>{a.detail}</Text>
+            <Text style={s.optionTitle}>{j.label}</Text>
+            <Text style={s.optionDetail}>{j.detail}</Text>
           </View>
         </Pressable>
       ))}
 
+      <Text style={s.label}>Workout days a week</Text>
+      <View style={s.days}>
+        {Array.from({ length: 8 }, (_, d) => (
+          <Pressable
+            key={d}
+            style={[s.day, f.gymDays === d && s.dayOn]}
+            onPress={() => set('gymDays', d)}
+            accessibilityLabel={`${d} days a week`}
+            accessibilityState={{ selected: f.gymDays === d }}
+          >
+            <Text style={[s.dayText, f.gymDays === d && { color: colors.white }]}>{d}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <Text style={s.label}>Health check</Text>
+      {CARE.filter((c) => c.key !== 'pregnant' || f.sex === 'female').map((c) => {
+        const on = care.includes(c.key);
+        return (
+          <Pressable key={c.key} style={[s.option, on && s.optionOn]} onPress={() => toggleCare(c.key)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
+            <View style={[s.box, on && s.radioOn]}>{on && <Ionicons name="checkmark" size={13} color={colors.white} />}</View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.optionTitle}>{c.label}</Text>
+              <Text style={s.optionDetail}>{c.detail}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+
       <Text style={s.label}>Your goal</Text>
       <Seg
-        options={[
-          ['lose', 'Lose fat'],
-          ['maintain', 'Maintain'],
-          ['gain', 'Build muscle'],
-        ]}
-        value={f.goal}
+        options={(
+          [
+            ['lose', 'Lose fat'],
+            ['maintain', 'Maintain'],
+            ['gain', 'Build muscle'],
+          ] as [GoalType, string][]
+        ).filter(([k]) => limits.goals.includes(k))}
+        value={goal}
         onChange={pickGoal}
       />
+      {limits.goals.length < 3 && <Text style={s.optionDetail}>Losing weight isn&apos;t suggested with your health check, so it&apos;s hidden.</Text>}
 
-      {f.goal !== 'maintain' && (
+      {goal !== 'maintain' && (
         <>
           <View style={s.three}>
-            <Field label="Goal weight" unit="kg" value={f.goalWeight} onChange={(v) => set('goalWeight', v)} decimal />
+            <Field label="Goal weight" unit={wu} value={f.goalWeight} onChange={(v) => set('goalWeight', v)} decimal />
           </View>
           <Text style={s.label}>Pace</Text>
-          {PACES[f.goal].map((p) => {
-            const on = !f.byDate && f.pace === p.kg;
+          {paces.map((p) => {
+            const on = !f.byDate && profile.paceKgPerWeek === p.kg;
             return (
               <Pressable key={p.kg} style={[s.option, on && s.optionOn]} onPress={() => setF((x) => ({ ...x, pace: p.kg, byDate: false }))}>
                 <View style={[s.radio, on && s.radioOn]} />
-                <Text style={s.optionTitle}>{p.label}</Text>
+                <Text style={s.optionTitle}>
+                  {p.label.split(' · ')[0]} · {showPace(p.kg, units)}
+                </Text>
               </Pressable>
             );
           })}
@@ -158,7 +263,7 @@ export default function PlanSetup() {
 
           {f.byDate && (
             <View style={s.dateCard}>
-              <Text style={s.dateLabel}>Reach {num(f.goalWeight) > 0 ? `${r1(num(f.goalWeight))} kg` : 'my goal'} by</Text>
+              <Text style={s.dateLabel}>Reach {goalKg > 0 ? showWeight(goalKg, units) : 'my goal'} by</Text>
               <View style={s.stepper}>
                 <Pressable
                   style={[s.step, f.months <= 1 && { opacity: 0.3 }]}
@@ -188,16 +293,27 @@ export default function PlanSetup() {
                 ))}
               </View>
               {target && (
-                <Text style={[s.dateNote, target.capped && { color: colors.over }]}>
-                  {target.capped
-                    ? `That needs ${r1(target.required)} kg a week, faster than the safe maximum of ${target.max} kg a week for you. The plan uses ${target.max} kg a week instead. Pick a later month to arrive on time.`
-                    : `That's about ${r1(target.required)} kg a week (${Math.round(target.weeks)} weeks). A healthy, doable pace 👍`}
+                <Text style={[s.dateNote, target.required > safeMax + 0.005 && { color: colors.over }]}>
+                  {target.required > safeMax + 0.005
+                    ? `That needs ${showPace(target.required, units)}, faster than the safe maximum of ${showPace(safeMax, units)} for you. The plan uses ${showPace(safeMax, units)} instead. Pick a later month to arrive on time.`
+                    : `That's about ${showPace(target.required, units)} (${Math.round(target.weeks)} weeks). A healthy, doable pace 👍`}
                 </Text>
               )}
             </View>
           )}
         </>
       )}
+
+      <Text style={s.label}>Eating style</Text>
+      {MACRO_STYLES.map((m) => (
+        <Pressable key={m.key} style={[s.option, f.style === m.key && s.optionOn]} onPress={() => set('style', m.key)}>
+          <View style={[s.radio, f.style === m.key && s.radioOn]} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.optionTitle}>{m.label}</Text>
+            <Text style={s.optionDetail}>{m.detail}</Text>
+          </View>
+        </Pressable>
+      ))}
 
       {plan ? (
         <View style={s.result}>
@@ -212,10 +328,10 @@ export default function PlanSetup() {
             You burn about {r0(plan.maintenance).toLocaleString()} kcal a day.
             {plan.dailyChange < -5 ? ` Eating ${r0(-plan.dailyChange)} kcal less than that loses weight.` : ''}
             {plan.dailyChange > 5 ? ` Eating ${r0(plan.dailyChange)} kcal more than that builds muscle with little fat.` : ''}
-            {useDate && target && !target.capped && !plan.floored
-              ? ` You're on course to reach ${profile.goalWeightKg} kg by ${monthYear(targetDate)}.`
+            {useDate && target && target.required <= safeMax + 0.005 && !plan.floored
+              ? ` You're on course to reach ${showWeight(profile.goalWeightKg, units)} by ${monthYear(targetDate)}.`
               : goalDate
-                ? ` At this pace you reach ${profile.goalWeightKg} kg around ${goalDate}.`
+                ? ` At this pace you reach ${showWeight(profile.goalWeightKg, units)} around ${goalDate}.`
                 : ''}
           </Text>
           {plan.floored && (
@@ -223,6 +339,7 @@ export default function PlanSetup() {
               We kept your target at {plan.goals.kcal.toLocaleString()} kcal, the safe minimum, so your progress will be slower than the pace you picked.
             </Text>
           )}
+          {care.length > 0 && <Text style={s.warn}>Your health check keeps this plan gentle. Please check it with your doctor.</Text>}
         </View>
       ) : (
         tried &&
@@ -256,7 +373,21 @@ function Seg<T extends string>({ options, value, onChange }: { options: [T, stri
   );
 }
 
-function Field({ label, unit, value, onChange, decimal }: { label: string; unit: string; value: string; onChange: (v: string) => void; decimal?: boolean }) {
+function Field({
+  label,
+  unit,
+  value,
+  onChange,
+  decimal,
+  a11y,
+}: {
+  label: string;
+  unit: string;
+  value: string;
+  onChange: (v: string) => void;
+  decimal?: boolean;
+  a11y?: string;
+}) {
   return (
     <View style={{ flex: 1 }}>
       <Text style={s.label}>{label}</Text>
@@ -266,7 +397,7 @@ function Field({ label, unit, value, onChange, decimal }: { label: string; unit:
           keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
           value={value}
           onChangeText={onChange}
-          accessibilityLabel={label}
+          accessibilityLabel={a11y ?? label}
           maxLength={5}
         />
         <Text style={s.unit}>{unit}</Text>
@@ -301,6 +432,11 @@ const s = StyleSheet.create({
   optionOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.line },
   radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
+  box: { width: 18, height: 18, borderRadius: 5, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  days: { flexDirection: 'row', gap: 6 },
+  day: { flex: 1, height: 42, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  dayOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  dayText: { fontSize: 15, fontWeight: '700', color: colors.ink },
   optionTitle: { color: colors.ink, fontWeight: '700', fontSize: 15 },
   optionDetail: { color: colors.mute, fontSize: 13, marginTop: 1 },
   dateCard: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.line, marginTop: 2, marginBottom: 8 },

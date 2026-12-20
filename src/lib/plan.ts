@@ -9,12 +9,20 @@
 //   2.0 g/kg when losing (keeps muscle) and 1.8 g/kg otherwise, based on a
 //   reference weight (capped at BMI 27) so very heavy people don't get huge targets.
 // - Fat: 25% of calories, at least 0.6 g per kg. Carbs: the rest.
+// - Macro style shifts this: High protein adds 0.2 g/kg of protein; Lower carb takes fat to 35%.
+// - Health check: pregnancy or an eating disorder (now or past) means no calorie cut; a health
+//   condition that affects diet keeps any change to the gentlest pace.
 // These are estimates to start from; real progress over 2-3 weeks tells you more.
 import type { Goals } from '@/db';
+import type { Units } from '@/lib/units';
 
 export type Sex = 'male' | 'female';
 export type Activity = 'sedentary' | 'light' | 'moderate' | 'very' | 'extra';
 export type GoalType = 'lose' | 'maintain' | 'gain';
+export type MacroStyle = 'balanced' | 'high_protein' | 'lower_carb';
+export type Job = 'sitting' | 'feet' | 'physical';
+/** Health check answers that change what the plan allows. */
+export type Care = 'pregnant' | 'condition' | 'eating_disorder';
 
 export type Profile = {
   sex: Sex;
@@ -27,6 +35,11 @@ export type Profile = {
   paceKgPerWeek: number; // 0 when maintaining
   /** Optional "reach my goal by" date (YYYY-MM-DD). When set, the pace comes from it. */
   targetDate?: string;
+  /** Answers from the welcome flow (older profiles don't have them). */
+  macroStyle?: MacroStyle;
+  job?: Job;
+  gymDays?: number;
+  care?: Care[];
 };
 
 export const ACTIVITIES: { key: Activity; label: string; detail: string; factor: number }[] = [
@@ -36,6 +49,45 @@ export const ACTIVITIES: { key: Activity; label: string; detail: string; factor:
   { key: 'very', label: 'Very active', detail: 'Hard training 6-7 days a week', factor: 1.725 },
   { key: 'extra', label: 'Athlete', detail: 'Twice a day, or a physical job plus training', factor: 1.9 },
 ];
+
+export const JOBS: { key: Job; label: string; detail: string }[] = [
+  { key: 'sitting', label: 'Mostly sitting', detail: 'Office, school, driving, working from home' },
+  { key: 'feet', label: 'On my feet', detail: 'Teaching, retail, nursing, waiting tables' },
+  { key: 'physical', label: 'Physical work', detail: 'Construction, farming, warehouse, delivery on foot' },
+];
+
+/** A day job and gym days that give this activity level (for plans made before the welcome flow). */
+export function jobDaysFor(a: Activity): { job: Job; gymDays: number } {
+  return a === 'extra' ? { job: 'physical', gymDays: 4 } : { job: 'sitting', gymDays: { sedentary: 0, light: 1, moderate: 3, very: 5 }[a] };
+}
+
+/** Activity level from a day job and gym days per week. */
+export function activityFor(job: Job, gymDays: number): Activity {
+  const order: Activity[] = ['sedentary', 'light', 'moderate', 'very', 'extra'];
+  const fromGym = gymDays <= 0 ? 0 : gymDays <= 2 ? 1 : gymDays <= 4 ? 2 : 3;
+  const fromJob = job === 'physical' ? 2 : job === 'feet' ? 1 : 0;
+  return order[Math.min(4, fromGym + fromJob)];
+}
+
+export const MACRO_STYLES: { key: MacroStyle; label: string; detail: string }[] = [
+  { key: 'balanced', label: 'Balanced', detail: 'A bit of everything. Easiest to stick with, rice included 🍚' },
+  { key: 'high_protein', label: 'High protein', detail: 'Extra protein to build and keep muscle' },
+  { key: 'lower_carb', label: 'Lower carb', detail: 'Fewer carbs, more healthy fats. Good if rice makes you sleepy' },
+];
+
+export const CARE: { key: Care; label: string; detail: string }[] = [
+  { key: 'pregnant', label: 'Pregnant or breastfeeding', detail: 'Your body needs steady energy right now' },
+  { key: 'condition', label: 'A health condition that affects diet', detail: 'e.g. diabetes, kidney or heart disease' },
+  { key: 'eating_disorder', label: 'An eating disorder, now or in the past', detail: 'We\'ll keep the focus on fuel, not cutting' },
+];
+
+/** What a health check allows: which goals, and the fastest pace. */
+export function careLimits(care: Care[] = []) {
+  const noCut = care.includes('pregnant') || care.includes('eating_disorder');
+  const goals: GoalType[] = care.includes('pregnant') ? ['maintain'] : noCut ? ['maintain', 'gain'] : ['lose', 'maintain', 'gain'];
+  const pace = care.length ? 0.25 : Infinity;
+  return { goals, pace };
+}
 
 export const PACES: Record<Exclude<GoalType, 'maintain'>, { kg: number; label: string }[]> = {
   lose: [
@@ -122,16 +174,19 @@ const round10 = (x: number) => Math.round(x / 10) * 10;
 export function makePlan(p: Profile): Plan {
   const base = bmr(p);
   const maintenance = tdee(p);
-  const sign = p.goal === 'lose' ? -1 : p.goal === 'gain' ? 1 : 0;
-  const pace = sign === 0 ? 0 : p.paceKgPerWeek;
+  const limits = careLimits(p.care);
+  const goal = limits.goals.includes(p.goal) ? p.goal : 'maintain';
+  const sign = goal === 'lose' ? -1 : goal === 'gain' ? 1 : 0;
+  const pace = sign === 0 ? 0 : Math.min(p.paceKgPerWeek, limits.pace);
   const wanted = maintenance + (sign * pace * KCAL_PER_KG) / 7;
   const floor = FLOOR[p.sex];
   const floored = wanted < floor;
   const kcal = round10(Math.max(wanted, floor));
 
   const refWeight = Math.min(p.weightKg, 27 * (p.heightCm / 100) ** 2);
-  let protein = Math.round(refWeight * (p.goal === 'lose' ? 2.0 : 1.8));
-  let fat = Math.round(Math.max((kcal * 0.25) / 9, p.weightKg * 0.6));
+  const style = p.macroStyle ?? 'balanced';
+  let protein = Math.round(refWeight * ((goal === 'lose' ? 2.0 : 1.8) + (style === 'high_protein' ? 0.2 : 0)));
+  let fat = Math.round(Math.max((kcal * (style === 'lower_carb' ? 0.35 : 0.25)) / 9, p.weightKg * 0.6));
   // Very low targets: keep protein, trim fat to its minimum before carbs go below zero.
   if (protein * 4 + fat * 9 > kcal) fat = Math.round(Math.max(p.weightKg * 0.6, (kcal - protein * 4) / 9));
   if (protein * 4 + fat * 9 > kcal) protein = Math.round((kcal - fat * 9) / 4);
@@ -145,13 +200,15 @@ export function makePlan(p: Profile): Plan {
 }
 
 /** Problems with a profile, in plain words. Empty when it's fine. */
-export function checkProfile(p: Partial<Profile>): string[] {
+export function checkProfile(p: Partial<Profile>, units: Units = 'metric'): string[] {
   const out: string[] = [];
+  const imp = units === 'imperial';
+  const wRange = imp ? '77 and 660 lb' : '35 and 300 kg';
   if (!p.age || p.age < 18 || p.age > 90) out.push('Age must be between 18 and 90. This calculator is not meant for teenagers.');
-  if (!p.heightCm || p.heightCm < 130 || p.heightCm > 230) out.push('Height should be between 130 and 230 cm.');
-  if (!p.weightKg || p.weightKg < 35 || p.weightKg > 300) out.push('Weight should be between 35 and 300 kg.');
+  if (!p.heightCm || p.heightCm < 130 || p.heightCm > 230) out.push(imp ? 'Height should be between 4 ft 3 in and 7 ft 6 in.' : 'Height should be between 130 and 230 cm.');
+  if (!p.weightKg || p.weightKg < 35 || p.weightKg > 300) out.push(`Weight should be between ${wRange}.`);
   if (p.goal && p.goal !== 'maintain') {
-    if (!p.goalWeightKg || p.goalWeightKg < 35 || p.goalWeightKg > 300) out.push('Enter a goal weight between 35 and 300 kg.');
+    if (!p.goalWeightKg || p.goalWeightKg < 35 || p.goalWeightKg > 300) out.push(`Enter a goal weight between ${wRange}.`);
     else if (p.weightKg && p.goal === 'lose' && p.goalWeightKg >= p.weightKg) out.push('To lose weight, the goal weight must be below your current weight.');
     else if (p.weightKg && p.goal === 'gain' && p.goalWeightKg <= p.weightKg) out.push('To gain weight, the goal weight must be above your current weight.');
     if (p.heightCm && p.goal === 'lose' && p.goalWeightKg && bmi(p.goalWeightKg, p.heightCm) < 18.5)

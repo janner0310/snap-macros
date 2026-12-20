@@ -4,11 +4,12 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { WeightChart } from '@/components/WeightChart';
-import { DEFAULT_GOALS, deleteWeighIn, getGoals, getProfile, listWeighIns, saveGoals, saveProfile, saveWeighIn, type Goals } from '@/db';
+import { DEFAULT_GOALS, deleteWeighIn, getGoals, getMe, getProfile, listWeighIns, saveGoals, saveProfile, saveWeighIn, type Goals } from '@/db';
 import { confirmDestructive } from '@/lib/confirm';
-import { fromYmd, monthYear, r1, weeksFromNow, ymd } from '@/lib/dates';
+import { fromYmd, monthYear, weeksFromNow, ymd } from '@/lib/dates';
 import { bmi, bmiLabel, currentPace, healthyRange, makePlan, PACES, paceForDate, weeklyTrend, type Profile, type WeighIn } from '@/lib/plan';
 import { useSyncStatus } from '@/lib/sync';
+import { showPace, showWeight, weightFrom, weightIn, weightUnit, type Units } from '@/lib/units';
 import { colors } from '@/theme';
 
 const FIELDS: { key: keyof Goals; label: string; unit: string }[] = [
@@ -29,11 +30,15 @@ export default function GoalsScreen() {
   const [weights, setWeights] = useState<WeighIn[]>([]);
   const [kgText, setKgText] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  const [units, setUnits] = useState<Units>('metric');
+  const W = (kg: number) => showWeight(kg, units);
+  const P = (kgPerWeek: number) => showPace(kgPerWeek, units);
 
   const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
 
   const load = useCallback(async () => {
-    const [g, p, w] = await Promise.all([getGoals(db), getProfile(db), listWeighIns(db)]);
+    const [g, p, w, me] = await Promise.all([getGoals(db), getProfile(db), listWeighIns(db), getMe(db)]);
+    setUnits(me.units);
     setForm({ kcal: String(g.kcal), protein: String(g.protein), carbs: String(g.carbs), fat: String(g.fat) });
     setProfile(p);
     setWeights(w);
@@ -56,19 +61,20 @@ export default function GoalsScreen() {
   };
 
   const logWeight = async () => {
-    const kg = parseFloat(kgText.replace(',', '.'));
+    const typed = parseFloat(kgText.replace(',', '.'));
+    const kg = Math.round(weightFrom(typed, units) * 100) / 100;
     if (!Number.isFinite(kg) || kg < 30 || kg > 300) {
-      setNote('Enter your weight in kg, for example 72.5.');
+      setNote(units === 'imperial' ? 'Enter your weight in lb, for example 160.' : 'Enter your weight in kg, for example 72.5.');
       return;
     }
     await saveWeighIn(db, ymd(new Date()), kg);
     setKgText('');
-    setNote(`Saved ${r1(kg)} kg for today.`);
+    setNote(`Saved ${W(kg)} for today.`);
     load();
   };
 
   const removeWeight = (w: WeighIn) =>
-    confirmDestructive('Delete weigh-in?', `${r1(w.kg)} kg on ${fmtDay(w.date)}`, 'Delete', async () => {
+    confirmDestructive('Delete weigh-in?', `${W(w.kg)} on ${fmtDay(w.date)}`, 'Delete', async () => {
       await deleteWeighIn(db, w.date);
       load();
     });
@@ -95,7 +101,7 @@ export default function GoalsScreen() {
     if (!profile || current == null || !livePlan) return;
     await saveProfile(db, liveProfile ?? { ...profile, weightKg: current });
     await saveGoals(db, livePlan.goals);
-    setNote(`Targets updated for ${r1(current)} kg: ${livePlan.goals.kcal.toLocaleString()} kcal a day.`);
+    setNote(`Targets updated for ${W(current)}: ${livePlan.goals.kcal.toLocaleString()} kcal a day.`);
     load();
   };
 
@@ -103,8 +109,8 @@ export default function GoalsScreen() {
   const paceLabel =
     profile && profile.goal !== 'maintain'
       ? profile.targetDate
-        ? `Reach by ${monthYear(profile.targetDate)} · ${r1(liveProfile?.paceKgPerWeek ?? profile.paceKgPerWeek)} kg/week`
-        : PACES[profile.goal].find((p) => p.kg === profile.paceKgPerWeek)?.label
+        ? `Reach by ${monthYear(profile.targetDate)} · ${P(liveProfile?.paceKgPerWeek ?? profile.paceKgPerWeek)}`
+        : ((l) => (l ? `${l.label.split(' · ')[0]} · ${P(l.kg)}` : P(profile.paceKgPerWeek)))(PACES[profile.goal].find((p) => p.kg === profile.paceKgPerWeek))
       : null;
   const target =
     profile?.targetDate && current != null && profile.goal !== 'maintain'
@@ -157,9 +163,9 @@ export default function GoalsScreen() {
           )}
 
           <View style={s.stats}>
-            <Stat label="Now" value={current != null ? `${r1(current)} kg` : '–'} />
-            {profile.goal !== 'maintain' && <Stat label="Goal" value={`${r1(profile.goalWeightKg)} kg`} />}
-            {toGo != null && !reached && <Stat label="To go" value={`${r1(toGo)} kg`} />}
+            <Stat label="Now" value={current != null ? W(current) : '–'} />
+            {profile.goal !== 'maintain' && <Stat label="Goal" value={W(profile.goalWeightKg)} />}
+            {toGo != null && !reached && <Stat label="To go" value={W(toGo)} />}
           </View>
 
           {profile.targetDate && !reached && daysLeft != null && (
@@ -176,32 +182,32 @@ export default function GoalsScreen() {
                 {daysLeft <= 0 || !target
                   ? 'Edit your plan to choose a new date. Your targets keep you moving at a safe pace meanwhile.'
                   : target.capped
-                    ? `To arrive on time you'd need ${r1(target.required)} kg a week, faster than is safe for you. At a safe ${target.max} kg a week you'd get there around ${goalDate ?? 'later'}. Consider a later date.`
+                    ? `To arrive on time you'd need ${P(target.required)}, faster than is safe for you. At a safe ${P(target.max)} you'd get there around ${goalDate ?? 'later'}. Consider a later date.`
                     : onTrack == null
-                      ? `You need about ${r1(target.required)} kg a week. Weigh in a few times a week to see if you're on track.`
+                      ? `You need about ${P(target.required)}. Weigh in a few times a week to see if you're on track.`
                       : onTrack
-                        ? `On track 👍 You're at ${r1(Math.abs(trend!))} kg a week; you need ${r1(target.required)}.`
-                        : `A bit behind: you need about ${r1(target.required)} kg a week and you're at ${r1(profile.goal === 'lose' ? -trend! : trend!)}. Stick to your calories and it will catch up.`}
+                        ? `On track 👍 You're at ${P(Math.abs(trend!))}; you need ${P(target.required)}.`
+                        : `A bit behind: you need about ${P(target.required)} and you're at ${P(profile.goal === 'lose' ? -trend! : trend!)}. Stick to your calories and it will catch up.`}
               </Text>
             </View>
           )}
 
           {goalDate && !(target && !target.capped) && (
             <Text style={s.lead}>
-              At this pace you&apos;ll reach {r1(profile.goalWeightKg)} kg around {goalDate}.
+              At this pace you&apos;ll reach {W(profile.goalWeightKg)} around {goalDate}.
             </Text>
           )}
 
           {current != null && range && (
             <Text style={s.body}>
               BMI {bmi(current, profile.heightCm).toFixed(1)} · {bmiLabel(bmi(current, profile.heightCm))}. A healthy weight for your height is{' '}
-              {Math.round(range.min)}–{Math.round(range.max)} kg.
+              {Math.round(weightIn(range.min, units))}–{Math.round(weightIn(range.max, units))} {weightUnit(units)}.
             </Text>
           )}
           {trend != null && (
             <Text style={s.body}>
               Last 4 weeks: {trend > 0 ? '+' : ''}
-              {r1(trend)} kg a week.{' '}
+              {P(trend)}.{' '}
               {profile.goal === 'maintain' ? '' : heading ? "You're heading the right way." : 'If this lasts another week or two, adjust your calories.'}
             </Text>
           )}
@@ -209,7 +215,7 @@ export default function GoalsScreen() {
           {outdated && livePlan && (
             <Pressable style={[s.btn, s.btnSec]} onPress={updateTargets}>
               <Text style={[s.btnText, { color: colors.accent, fontSize: 15 }]}>
-                Update targets for {r1(current!)} kg ({livePlan.goals.kcal.toLocaleString()} kcal)
+                Update targets for {W(current!)} ({livePlan.goals.kcal.toLocaleString()} kcal)
               </Text>
             </Pressable>
           )}
@@ -227,10 +233,10 @@ export default function GoalsScreen() {
             placeholderTextColor={colors.mute}
             value={kgText}
             onChangeText={setKgText}
-            accessibilityLabel="Today's weight in kg"
+            accessibilityLabel={`Today's weight in ${weightUnit(units)}`}
             maxLength={5}
           />
-          <Text style={s.unit}>kg</Text>
+          <Text style={s.unit}>{weightUnit(units)}</Text>
           <Pressable style={[s.btn, s.logBtn]} onPress={logWeight}>
             <Text style={s.btnText}>Log</Text>
           </Pressable>
@@ -251,10 +257,10 @@ export default function GoalsScreen() {
                     {diff != null && Math.abs(diff) >= 0.05 && (
                       <Text style={s.wDiff}>
                         {diff > 0 ? '+' : ''}
-                        {r1(diff)}
+                        {weightIn(diff, units)}
                       </Text>
                     )}
-                    <Text style={s.wKg}>{r1(w.kg)} kg</Text>
+                    <Text style={s.wKg}>{W(w.kg)}</Text>
                     <Pressable onPress={() => removeWeight(w)} hitSlop={10} accessibilityLabel={`Delete weigh-in for ${fmtDay(w.date)}`}>
                       <Ionicons name="close" size={18} color={colors.mute} />
                     </Pressable>

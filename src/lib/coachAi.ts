@@ -1,10 +1,12 @@
 // The AI coach: gathers a short summary of the user's log, goals and supplements,
 // and sends it with the conversation to the AI model.
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { entriesForDate, getGoals, getProfile, getSupplements, listWeighIns, totalsBetween, type Entry, type Goals } from '@/db';
+import { entriesForDate, getGoals, getMe, getProfile, getSupplements, listWeighIns, totalsBetween, type Entry, type Goals } from '@/db';
 import { chat, type ChatOutcome, type ChatTurn } from '@/lib/ai';
 import { addDays, monthYear, ymd } from '@/lib/dates';
-import { ACTIVITIES, weeklyTrend, type Profile, type WeighIn } from '@/lib/plan';
+import { firstName, WHYS, type Me } from '@/lib/me';
+import { ACTIVITIES, CARE, JOBS, MACRO_STYLES, weeklyTrend, type Profile, type WeighIn } from '@/lib/plan';
+import { showWeight } from '@/lib/units';
 import { doseText, supplementLabel, type Supplement } from '@/lib/supplements';
 
 export type CoachData = {
@@ -15,6 +17,8 @@ export type CoachData = {
   profile: Profile | null;
   weights: WeighIn[];
   supplements: Supplement[];
+  /** Name, units and motivation from the welcome flow. */
+  me?: Me;
 };
 
 const r = (x: number) => Math.round(x).toLocaleString('en-US');
@@ -23,6 +27,12 @@ const r = (x: number) => Math.round(x).toLocaleString('en-US');
 export function describeData(d: CoachData): string {
   const day = ymd(d.now);
   const lines: string[] = [];
+  const me = d.me;
+  const name = me ? firstName(me.name) : '';
+  if (name) lines.push(`Their name: ${name}. Use it now and then, not in every reply.`);
+  if (me?.units === 'imperial') lines.push('They use pounds and feet: give body weights in lb (food stays in grams).');
+  const why = WHYS.find((w) => w.key === me?.why);
+  if (why) lines.push(`What drives them: ${why.label.toLowerCase()}${me?.whyNote ? ` (${me.whyNote})` : ''}. Mention it now and then to encourage them.`);
   lines.push(`Now: ${d.now.toDateString()}, ${d.now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.`);
   lines.push(`Daily targets: ${r(d.goals.kcal)} kcal, protein ${r(d.goals.protein)} g, carbs ${r(d.goals.carbs)} g, fat ${r(d.goals.fat)} g.`);
 
@@ -61,13 +71,23 @@ export function describeData(d: CoachData): string {
         ? 'maintain weight'
         : `${p.goal === 'lose' ? 'lose fat' : 'build muscle'} to ${p.goalWeightKg} kg${p.targetDate ? ` by ${monthYear(p.targetDate)}` : ` at about ${p.paceKgPerWeek} kg a week`}`;
     lines.push(`Profile: ${p.sex}, ${p.age} years, ${p.heightCm} cm, ${act.toLowerCase()}. Goal: ${goal}.`);
+    const extra: string[] = [];
+    if (p.gymDays != null) extra.push(`works out ${p.gymDays} days a week`);
+    const job = JOBS.find((j) => j.key === p.job);
+    if (job) extra.push(`day job: ${job.label.toLowerCase()}`);
+    const style = MACRO_STYLES.find((m) => m.key === p.macroStyle);
+    if (style) extra.push(`prefers a ${style.label.toLowerCase()} way of eating`);
+    if (extra.length) lines.push(`They ${extra.join('; ')}.`);
+    const care = (p.care ?? []).map((c) => CARE.find((x) => x.key === c)?.label.toLowerCase()).filter(Boolean);
+    if (care.length)
+      lines.push(`Health check: ${care.join('; ')}. Their plan has no aggressive cutting. Be extra gentle, never push weight loss, and suggest checking with their doctor for specifics.`);
   } else lines.push('No body profile or goal set up yet.');
 
   const latest = d.weights[d.weights.length - 1];
   if (latest) {
     const trend = weeklyTrend(d.weights, day);
     lines.push(
-      `Latest weight: ${latest.kg} kg on ${latest.date}.` +
+      `Latest weight: ${me?.units === 'imperial' ? showWeight(latest.kg, 'imperial') : `${latest.kg} kg`} on ${latest.date}.` +
         (trend == null ? ' Not enough weigh-ins for a trend.' : ` 4-week trend: ${trend > 0 ? '+' : ''}${trend.toFixed(2)} kg a week.`),
     );
   }
@@ -103,15 +123,16 @@ Safety:
 export async function loadCoachData(db: SQLiteDatabase): Promise<CoachData> {
   const now = new Date();
   const day = ymd(now);
-  const [goals, today, week, profile, weights, supplements] = await Promise.all([
+  const [goals, today, week, profile, weights, supplements, me] = await Promise.all([
     getGoals(db),
     entriesForDate(db, day),
     totalsBetween(db, addDays(day, -7), day),
     getProfile(db),
     listWeighIns(db),
     getSupplements(db),
+    getMe(db),
   ]);
-  return { now, goals, today, week, profile, weights, supplements };
+  return { now, goals, today, week, profile, weights, supplements, me };
 }
 
 /** Ask the coach. `turns` is the whole conversation; the last turn is the user's new message. */
