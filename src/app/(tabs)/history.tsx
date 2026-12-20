@@ -8,6 +8,7 @@ import { DEFAULT_GOALS, getGoals, topFoods, totalsBetween, type DayTotal, type G
 import { fromYmd, r0, ymd } from '@/lib/dates';
 import { periodRange, shiftPeriod, summarize, type Period } from '@/lib/stats';
 import { useSyncStatus } from '@/lib/sync';
+import { loadWins, type WinsInfo } from '@/lib/winsLoad';
 import { colors } from '@/theme';
 
 const PERIODS: { key: Period; label: string }[] = [
@@ -35,6 +36,7 @@ export default function Progress() {
   const [foods, setFoods] = useState<TopFood[]>([]);
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
+  const [wins, setWins] = useState<WinsInfo | null>(null);
 
   const range = useMemo(() => periodRange(period, anchor), [period, anchor]);
 
@@ -46,6 +48,16 @@ export default function Progress() {
         setGoals(g);
       });
     }, [db, range, dataVersion]), // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      loadWins(db).then((x) => alive && setWins(x));
+      return () => {
+        alive = false;
+      };
+    }, [db, dataVersion]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const sum = summarize(range, rows, goals, today);
@@ -98,6 +110,36 @@ export default function Progress() {
         </View>
 
         <View style={s.body}>
+          {wins && (
+            <Pressable style={({ pressed }) => [s.card, s.wins, pressed && { opacity: 0.85 }]} onPress={() => router.push('/wins')} accessibilityRole="button" accessibilityHint="Opens your wins">
+              <Text style={s.winsTrophy}>🏆</Text>
+              <View style={{ flex: 1 }}>
+                <View style={s.winsHead}>
+                  <Text style={s.cardTitle}>Wins</Text>
+                  <Text style={s.winsCount}>
+                    {wins.wins.filter((w) => w.earned).length} of {wins.wins.length}
+                  </Text>
+                  <View style={s.winsBadges}>
+                    {wins.wins
+                      .filter((w) => w.earned)
+                      .sort((a, b) => (b.on ?? '').localeCompare(a.on ?? '') || b.rank - a.rank)
+                      .slice(0, 4)
+                      .map((w) => (
+                        <Text key={w.id} style={s.winsBadge}>
+                          {w.emoji}
+                        </Text>
+                      ))}
+                  </View>
+                </View>
+                {wins.next && (
+                  <Text style={s.winsNext} numberOfLines={2}>
+                    Next: {wins.next.emoji} {wins.next.title} · {wins.next.hint}
+                  </Text>
+                )}
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.mute} />
+            </Pressable>
+          )}
           <View style={s.chips}>
             <Chip icon="calendar" text={`${sum.loggedDays} of ${sum.elapsedDays} days logged`} />
             <Chip icon="locate" text={`${sum.onTarget} on calorie target`} />
@@ -253,6 +295,13 @@ const s = StyleSheet.create({
 
   card: { backgroundColor: colors.card, borderRadius: 18, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: colors.line },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  wins: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  winsTrophy: { fontSize: 30 },
+  winsHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  winsCount: { fontSize: 13, color: colors.mute, fontWeight: '600' },
+  winsBadges: { flexDirection: 'row', gap: 2, marginLeft: 'auto' },
+  winsBadge: { fontSize: 18 },
+  winsNext: { fontSize: 13, color: colors.accent, fontWeight: '600', marginTop: 4 },
   cardTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   goalDash: { width: 16, borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.mute },

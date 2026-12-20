@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bar } from '@/components/Bar';
 import { Macros } from '@/components/Macros';
 import { Ring } from '@/components/Ring';
+import { WinCelebration } from '@/components/WinCelebration';
 import {
   addEntry,
   DEFAULT_GOALS,
@@ -18,11 +19,13 @@ import {
   getProfile,
   getSupplements,
   getWelcome,
+  getWinsState,
   listPendingPhotos,
   loggedDates,
   logItems,
   newId,
   saveMeals,
+  saveWinsState,
   type Entry,
   type Goals,
   type PendingPhoto,
@@ -35,6 +38,9 @@ import { firstName } from '@/lib/me';
 import { mealName, mealTotals, sameFoods, toItem, type SavedMeal } from '@/lib/meals';
 import { doseGrams, doseText, supplementLabel, type Supplement } from '@/lib/supplements';
 import { useSyncStatus } from '@/lib/sync';
+import { showWeight, type Units } from '@/lib/units';
+import { rememberWins, weekLabel, type Recap, type Win } from '@/lib/wins';
+import { loadWins } from '@/lib/winsLoad';
 import { cap, colors, SLOT_COLOR, SLOT_ICON, type Slot } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -59,6 +65,9 @@ export default function Today() {
   // First open: 'welcome' until the welcome flow has been opened; 'finish' while it isn't done and there's no plan.
   const [setup, setSetup] = useState<'welcome' | 'finish' | null>(null);
   const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
+  // A newly earned win to celebrate (once), and last week's recap until it's dismissed.
+  const [celebrate, setCelebrate] = useState<{ win: Win; more: number; line: string } | null>(null);
+  const [recap, setRecap] = useState<(Recap & { units: Units }) | null>(null);
 
   // Opening Today from the Progress screen jumps to that day (`at` makes each tap count, even for the same day).
   const [jump, setJump] = useState(params.at);
@@ -68,7 +77,7 @@ export default function Today() {
   }
 
   const load = useCallback(async () => {
-    const [e, g, p, l, sp, y, m, me, welcome, profile] = await Promise.all([
+    const [e, g, p, l, sp, y, m, me, welcome, profile, wins] = await Promise.all([
       entriesForDate(db, date),
       getGoals(db),
       listPendingPhotos(db),
@@ -79,7 +88,14 @@ export default function Today() {
       getMe(db),
       getWelcome(db),
       getProfile(db),
+      loadWins(db),
     ]);
+    // Celebrate new wins once (not before the welcome flow has been opened).
+    if (wins.fresh.length && welcome !== null) {
+      setCelebrate({ win: wins.fresh[0], more: wins.fresh.length - 1, line: wins.line });
+      await saveWinsState(db, rememberWins(wins.wins, wins.state, wins.data.today));
+    }
+    setRecap(wins.recap && wins.state?.recap !== wins.recap.week ? { ...wins.recap, units: wins.units } : null);
     setName(firstName(me.name));
     setSetup(profile ? null : welcome === null ? 'welcome' : welcome === 'seen' ? 'finish' : null);
     setSupps(sp);
@@ -183,6 +199,13 @@ export default function Today() {
     router.push({ pathname, params: slot ? { date, slot } : { date } });
   // Snap meal goes straight to the camera.
   const snap = () => router.push({ pathname: '/photo', params: { date, camera: '1' } });
+
+  const dismissRecap = async () => {
+    if (!recap) return;
+    setRecap(null);
+    const st = await getWinsState(db);
+    await saveWinsState(db, { earned: st?.earned ?? {}, recap: recap.week });
+  };
 
   const meals = [...MAIN_MEALS, ...EXTRA_MEALS.filter((m) => entries.some((e) => e.slot === m))];
 
@@ -319,6 +342,40 @@ export default function Today() {
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.accent} />
             </Pressable>
+          )}
+
+          {recap && (
+            <View style={s.recap}>
+              <View style={s.recapHead}>
+                <Text style={s.recapEmoji}>🗓️</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.recapTitle}>Your week in review</Text>
+                  <Text style={s.recapSub}>{weekLabel(recap.week, recap.to)}</Text>
+                </View>
+              </View>
+              <View style={s.recapStats}>
+                <RecapStat value={`${recap.logged}/7`} label="days logged" />
+                <RecapStat value={String(recap.proteinHit)} label={recap.proteinHit === 1 ? 'protein day' : 'protein days'} />
+                <RecapStat value={String(recap.onTarget)} label="on target" />
+                {recap.weight != null && (
+                  <RecapStat
+                    value={`${recap.weight > 0 ? '+' : recap.weight < 0 ? '−' : ''}${showWeight(Math.abs(recap.weight), recap.units)}`}
+                    label="weight"
+                  />
+                )}
+              </View>
+              <Text style={s.recapCheer}>
+                {recapLine(recap.cheer, name, recap.logged >= 4 ? 'small steps like these add up.' : 'a fresh week starts now.')}
+              </Text>
+              <View style={s.recapBtns}>
+                <Pressable style={[s.recapBtn, s.recapBtnMain]} onPress={dismissRecap} accessibilityRole="button">
+                  <Text style={[s.recapBtnText, { color: colors.white }]}>Got it</Text>
+                </Pressable>
+                <Pressable style={s.recapBtn} onPress={() => router.navigate('/history')} accessibilityRole="button">
+                  <Text style={s.recapBtnText}>See Progress</Text>
+                </Pressable>
+              </View>
+            </View>
           )}
 
           {/* Meals */}
@@ -480,6 +537,30 @@ export default function Today() {
           )}
         </View>
       </ScrollView>
+      {celebrate && (
+        <WinCelebration
+          win={celebrate.win}
+          more={celebrate.more}
+          line={celebrate.line}
+          onClose={() => setCelebrate(null)}
+          onSeeAll={() => {
+            setCelebrate(null);
+            router.push('/wins');
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+/** "Solid week! Ana, small steps like these add up." or, with no name, "Solid week! Small steps…" */
+const recapLine = (cheer: string, name: string, rest: string) => `${cheer} ${name ? `${name}, ${rest}` : rest[0].toUpperCase() + rest.slice(1)}`;
+
+function RecapStat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={s.recapStat}>
+      <Text style={s.recapNum}>{value}</Text>
+      <Text style={s.recapLabel}>{label}</Text>
     </View>
   );
 }
@@ -539,6 +620,20 @@ function QuickBtn({
 }
 
 const s = StyleSheet.create({
+  recap: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 14, marginBottom: 14 },
+  recapHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  recapEmoji: { fontSize: 28 },
+  recapTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  recapSub: { fontSize: 13, color: colors.mute, marginTop: 1 },
+  recapStats: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  recapStat: { flex: 1, backgroundColor: colors.bg, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
+  recapNum: { fontSize: 17, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+  recapLabel: { fontSize: 11, color: colors.mute, marginTop: 2, textAlign: 'center' },
+  recapCheer: { fontSize: 14, color: colors.ink, marginTop: 12, lineHeight: 20 },
+  recapBtns: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  recapBtn: { flex: 1, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+  recapBtnMain: { backgroundColor: colors.accent },
+  recapBtnText: { fontSize: 14, fontWeight: '700', color: colors.accent },
   band: { paddingHorizontal: 16, paddingBottom: 4 },
   top: { flexDirection: 'row', alignItems: 'center' },
   hello: { color: colors.mute, fontSize: 14, fontWeight: '600' },
