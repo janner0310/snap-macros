@@ -144,7 +144,9 @@ export async function analyzeFood(input: { imageBase64?: string; text?: string }
 
 export const aiErrorMessage = (e: AiError, detail?: string) =>
   ({
-    no_key: 'Photo recognition needs a Gemini API key. Add it to .env.local (see .env.example) and restart Expo.',
+    no_key: __DEV__
+      ? 'Photo recognition needs a Gemini API key. Add it to .env.local (see .env.example) and restart Expo.'
+      : 'Detailed AI estimates aren’t available in this version of the app. You can still search, scan a barcode or type the food in.',
     offline: "You're offline.",
     rate_limited: 'Too many requests right now. Wait a minute and try again.',
     blocked: 'The AI declined to analyze this photo. Try another photo or add the food by hand.',

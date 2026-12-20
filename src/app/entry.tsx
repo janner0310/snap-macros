@@ -10,6 +10,7 @@ import { confirmDestructive } from '@/lib/confirm';
 import { r0, r1, ymd } from '@/lib/dates';
 import { DV, MICROS, pctDv, readMicros, scaleMicros, showMicro, type MicroKey, type MicroUnit } from '@/lib/micros';
 import { cap, colors, SLOT_COLOR, SLOT_ICON, SLOTS, type Slot, themed } from '@/theme';
+import { MAX_GRAMS } from '@/lib/entryCheck';
 
 const SOURCE: Record<string, string> = {
   database: 'from the food list',
@@ -18,9 +19,10 @@ const SOURCE: Record<string, string> = {
   photo: 'from a photo',
 };
 
+// Typed amounts, capped so a typo can't log a 50 kg portion (see lib/entryCheck).
 const num = (v: string) => {
   const x = parseFloat(v.replace(',', '.'));
-  return Number.isFinite(x) && x > 0 ? x : 0;
+  return Number.isFinite(x) && x > 0 ? Math.min(x, MAX_GRAMS) : 0;
 };
 
 export default function EntryDetails() {

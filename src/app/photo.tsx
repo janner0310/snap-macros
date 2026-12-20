@@ -26,6 +26,7 @@ import { recognizeFood, recognizerAvailable, warmUpRecognizer } from '@/lib/food
 import { guessToItem, type Guess } from '@/lib/guess';
 import { deletePhoto, readPhotoBase64, storePendingPhoto, toJpegBase64 } from '@/lib/photos';
 import { cap, colors, SLOT_COLOR, SLOT_ICON, SLOTS, type Slot, themed } from '@/theme';
+import { MAX_GRAMS } from '@/lib/entryCheck';
 
 type Item = {
   name: string;
@@ -51,9 +52,10 @@ type State =
   | { kind: 'queued' }
   | { kind: 'error'; message: string; canQueue: boolean; canRetry?: boolean };
 
+// Typed amounts, capped so a typo can't log a 50 kg portion (see lib/entryCheck).
 const num = (v: string) => {
   const x = parseFloat(v.replace(',', '.'));
-  return Number.isFinite(x) && x > 0 ? x : 0;
+  return Number.isFinite(x) && x > 0 ? Math.min(x, MAX_GRAMS) : 0;
 };
 const scale = (it: Item) => (it.g0 ? num(it.g) / it.g0 : 1);
 const addOpt = (a: number | null, v: number | null | undefined, f: number) => (v == null ? a : (a ?? 0) + v * f);
@@ -290,7 +292,9 @@ export default function PhotoScreen() {
               <View style={s.notice}>
                 <Text style={s.noticeText}>
                   {onDevice
-                    ? 'Photos are recognized on your phone, no internet needed. For detailed estimates of mixed meals, add a Gemini API key (see .env.example).'
+                    ? __DEV__
+                      ? 'Photos are recognized on your phone, no internet needed. For detailed estimates of mixed meals, add a Gemini API key (see .env.example).'
+                      : 'Photos are recognized on your phone, no internet needed.'
                     : aiErrorMessage('no_key')}
                 </Text>
               </View>
@@ -317,6 +321,15 @@ export default function PhotoScreen() {
                 ? 'Works offline: your phone recognizes the dish and suggests a typical portion.'
                 : 'Photos taken offline are saved and analyzed when you\u2019re back online.'}
             </Text>
+            {aiConfigured() && (
+              <View style={s.privacy}>
+                <Ionicons name="shield-checkmark-outline" size={15} color={colors.mute} />
+                <Text style={[s.hint, { flex: 1, marginTop: 0 }]}>
+                  Photos and descriptions are sent to Google Gemini to estimate the nutrition. Google may use them to improve its services, so keep
+                  people and personal details out of the shot.
+                </Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -555,5 +568,6 @@ const s = themed(() =>
     btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12, alignSelf: 'stretch', paddingHorizontal: 20 },
     btnSec: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
     btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    privacy: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', marginTop: 12 },
   }),
 );

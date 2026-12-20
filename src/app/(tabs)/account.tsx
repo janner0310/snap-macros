@@ -9,7 +9,8 @@ import { HabitLinks } from '@/components/HabitLinks';
 import { confirmDestructive } from '@/lib/confirm';
 import { signInWithGoogle } from '@/lib/googleAuth';
 import { cloudConfigured, supabase } from '@/lib/supabase';
-import { syncNow, useSyncStatus } from '@/lib/sync';
+import { unsyncedCount, wipeLocalData } from '@/lib/localData';
+import { chooseForAccount, localDataChanged, syncNow, useSyncStatus } from '@/lib/sync';
 import { colors, themed } from '@/theme';
 
 const ago = (t: number | null) => {
@@ -25,6 +26,7 @@ export default function Account() {
   const sync = useSyncStatus();
   const [googleBusy, setGoogleBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   // Which sign-in methods this account has (to offer Change password for email accounts).
   const [providers, setProviders] = useState<string[]>([]);
@@ -75,16 +77,52 @@ export default function Account() {
   };
 
   const signOut = () => {
-    const go = async () => {
+    const keep = async () => {
       await client.auth.signOut();
       setNote('Signed out. Your log is still on this phone.');
     };
-    if (Platform.OS === 'web') return void go();
-    Alert.alert('Sign out?', 'Your log stays on this phone. Changes made while signed out back up the next time you sign in.', [
+    // For a shared phone: back up what's left, then take the log off this phone.
+    const remove = async () => {
+      await syncNow(db);
+      const left = await unsyncedCount(db);
+      const go = async () => {
+        await client.auth.signOut();
+        await wipeLocalData(db);
+        localDataChanged();
+        setNote('Signed out and removed your log from this phone. Sign in again to get it back.');
+      };
+      if (!left) return go();
+      confirmDestructive(
+        'Some changes aren’t backed up',
+        `${left} change${left === 1 ? '' : 's'} on this phone haven’t reached the cloud yet (no connection?). Removing the log now loses them.`,
+        'Remove anyway',
+        go,
+      );
+    };
+    if (Platform.OS === 'web') return void keep();
+    Alert.alert('Sign out?', 'Keep your log on this phone, or remove it if other people use this phone. It’s backed up either way and comes back when you sign in.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: go },
+      { text: 'Remove from phone', style: 'destructive', onPress: () => void remove() },
+      { text: 'Keep on phone', onPress: () => void keep() },
     ]);
   };
+
+  /** Shared phone: a different account signed in while another account's log is here. */
+  const choose = async (keepLog: boolean) => {
+    setChoosing(true);
+    try {
+      await chooseForAccount(db, keepLog);
+    } finally {
+      setChoosing(false);
+    }
+  };
+  const startFresh = () =>
+    confirmDestructive(
+      'Start fresh?',
+      'This removes the food log, goals, weigh-ins and photos now on this phone and loads your account’s own data. If that log belongs to someone else, it’s still in their account.',
+      'Remove and start fresh',
+      () => void choose(false),
+    );
 
   const deleteAccount = () =>
     confirmDestructive(
@@ -150,6 +188,30 @@ export default function Account() {
         </Text>
       )}
         <Text style={s.small}>Your log keeps working offline either way.</Text>
+      </ScrollView>
+    );
+  }
+
+  if (sync.state === 'choose') {
+    return (
+      <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+        <Ionicons name="people-outline" size={48} color={colors.accent} />
+        <Text style={s.title}>This phone has another account&apos;s log</Text>
+        <Text style={s.body}>
+          You&apos;re signed in as {sync.email}, but the log on this phone was last backed up to a different account. Nothing has been
+          uploaded yet. What should happen to it?
+        </Text>
+        <Pressable style={[s.btn, choosing && { opacity: 0.5 }]} disabled={choosing} onPress={startFresh} accessibilityRole="button">
+          {choosing ? <ActivityIndicator color={colors.white} /> : <Text style={s.btnText}>Start fresh with my account</Text>}
+        </Pressable>
+        <Text style={s.small}>Best if someone else used this phone before. Their log stays safe in their own account.</Text>
+        <Pressable style={[s.btn, s.btnSec, choosing && { opacity: 0.5 }]} disabled={choosing} onPress={() => void choose(true)} accessibilityRole="button">
+          <Text style={[s.btnText, { color: colors.ink }]}>Add it to my account</Text>
+        </Pressable>
+        <Text style={s.small}>Only if the log on this phone is yours (for example, from your other account).</Text>
+        <Pressable style={[s.btn, s.btnSec]} disabled={choosing} onPress={() => void client.auth.signOut()} accessibilityRole="button">
+          <Text style={[s.btnText, { color: colors.ink }]}>Sign out</Text>
+        </Pressable>
       </ScrollView>
     );
   }

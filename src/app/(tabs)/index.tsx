@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bar } from '@/components/Bar';
 import { Macros } from '@/components/Macros';
@@ -59,8 +59,28 @@ export default function Today() {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ date?: string; at?: string }>();
-  const today = ymd(new Date());
+  const [today, setToday] = useState(() => ymd(new Date()));
   const [date, setDate] = useState(params.date ?? today);
+
+  // If the app stays open past midnight, move from yesterday to the new day (when the
+  // screen was showing today), so food isn't logged to the wrong date.
+  useEffect(() => {
+    let last = ymd(new Date());
+    const check = () => {
+      const now = ymd(new Date());
+      if (now === last) return;
+      const was = last;
+      last = now;
+      setToday(now);
+      setDate((d) => (d === was ? now : d));
+    };
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
+    const timer = setInterval(check, 60_000);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, []);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [baseGoals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [gym, setGym] = useState<GymPrefs | null>(null);

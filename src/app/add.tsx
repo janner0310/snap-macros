@@ -2,12 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { extrasText, Macros } from '@/components/Macros';
 import { searchFoods, type Food } from '@/data/foods';
 import { addEntry, getMeals, logItems, newId, recentFoods, saveMeals, type Entry } from '@/db';
 import { confirmDestructive } from '@/lib/confirm';
 import { mealTotals, type SavedMeal } from '@/lib/meals';
+import { checkManual, kcalFromMacros, MAX_GRAMS } from '@/lib/entryCheck';
 import { microsJson, scaleMicros } from '@/lib/micros';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
 import { cap, colors, SLOTS, type Slot, themed } from '@/theme';
@@ -16,6 +17,8 @@ const num = (v: string) => {
   const n = parseFloat(v.replace(',', '.'));
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
+/** Grams for a picked food, capped so a typo can't log a 50 kg portion. */
+const gramsNum = (v: string) => Math.min(num(v), MAX_GRAMS);
 
 export default function AddFood() {
   const db = useSQLiteContext();
@@ -29,6 +32,7 @@ export default function AddFood() {
   const [myMeals, setMyMeals] = useState<SavedMeal[]>([]);
   const [manual, setManual] = useState(false);
   const [m, setM] = useState({ name: '', grams: '', kcal: '', protein: '', carbs: '', fat: '', fiber: '', sugar: '', sodium: '' });
+  const [manualNote, setManualNote] = useState<{ text: string; warn: boolean } | null>(null);
   const list = useRef<FlatList<Food>>(null);
 
   useEffect(() => {
@@ -37,7 +41,7 @@ export default function AddFood() {
   }, [db]);
 
   const results = useMemo(() => searchFoods(q), [q]);
-  const g = num(grams);
+  const g = gramsNum(grams);
   const calc = (per100: number) => (per100 * g) / 100;
 
   const save = async (e: Omit<Entry, 'id' | 'date' | 'ts' | 'slot'>) => {
@@ -62,12 +66,28 @@ export default function AddFood() {
     });
   };
 
+  const manualFood = {
+    grams: num(m.grams),
+    kcal: num(m.kcal),
+    protein: num(m.protein),
+    carbs: num(m.carbs),
+    fat: num(m.fat),
+    fiber: m.fiber.trim() ? num(m.fiber) : null,
+    sugar: m.sugar.trim() ? num(m.sugar) : null,
+    sodium: m.sodium.trim() ? num(m.sodium) : null,
+  };
+  const manualCheck = checkManual(manualFood);
+
   const saveManual = () => {
-    if (!m.name.trim()) return Alert.alert('Add a name for this food');
+    if (!m.name.trim()) return setManualNote({ text: 'Add a name for this food.', warn: false });
+    if (manualCheck.errors.length) return setManualNote({ text: manualCheck.errors.join('\n'), warn: false });
+    // A second look for numbers that don't add up; tapping Save again saves anyway.
+    const warning = manualCheck.warnings.join('\n');
+    if (warning && manualNote?.text !== warning) return setManualNote({ text: warning, warn: true });
     save({
       name: m.name.trim(),
       grams: num(m.grams),
-      kcal: num(m.kcal),
+      kcal: num(m.kcal) || kcalFromMacros(num(m.protein), num(m.carbs), num(m.fat)),
       protein: num(m.protein),
       carbs: num(m.carbs),
       fat: num(m.fat),
@@ -107,7 +127,7 @@ export default function AddFood() {
 
       {manual && (
         <View style={s.panel}>
-          <TextInput placeholderTextColor={colors.mute} style={s.input} placeholder="Food name" value={m.name} onChangeText={(v) => setM({ ...m, name: v })} />
+          <TextInput placeholderTextColor={colors.mute} style={s.input} placeholder="Food name" value={m.name} onChangeText={(v) => { setM({ ...m, name: v }); setManualNote(null); }} />
           <View style={s.grid}>
             {(['grams', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'] as const).map((k) => (
               <TextInput placeholderTextColor={colors.mute}
@@ -116,13 +136,22 @@ export default function AddFood() {
                 placeholder={k === 'grams' ? 'Grams' : k === 'kcal' ? 'kcal' : k === 'sodium' ? 'Sodium mg' : `${cap(k)} g`}
                 keyboardType="decimal-pad"
                 value={m[k]}
-                onChangeText={(v) => setM({ ...m, [k]: v })}
+                onChangeText={(v) => {
+                  setM({ ...m, [k]: v });
+                  setManualNote(null);
+                }}
+                accessibilityLabel={k === 'grams' ? 'Grams' : k === 'kcal' ? 'Calories' : k === 'sodium' ? 'Sodium in milligrams' : `${cap(k)} in grams`}
               />
             ))}
           </View>
-          <Text style={s.hint}>Fiber, sugar and sodium are optional.</Text>
+          <Text style={s.hint}>Fiber, sugar and sodium are optional. Leave calories empty to work them out from the macros.</Text>
+          {manualNote && (
+            <Text style={[s.manualNote, manualNote.warn && s.manualWarn]} accessibilityLiveRegion="polite">
+              {manualNote.text}
+            </Text>
+          )}
           <Pressable style={s.save} onPress={saveManual}>
-            <Text style={s.saveText}>Save</Text>
+            <Text style={s.saveText}>{manualNote?.warn ? 'Save anyway' : 'Save'}</Text>
           </Pressable>
         </View>
       )}
@@ -310,5 +339,7 @@ const s = themed(() =>
     foodName: { fontSize: 16, fontWeight: '600', color: colors.ink },
     foodMeta: { fontSize: 13, color: colors.mute, marginTop: 2 },
     foodKcal: { fontSize: 16, fontWeight: '700', color: colors.ink },
+    manualNote: { color: colors.ink, backgroundColor: colors.overSoft, borderRadius: 10, padding: 10, marginTop: 8, lineHeight: 20 },
+    manualWarn: { backgroundColor: colors.note },
   }),
 );

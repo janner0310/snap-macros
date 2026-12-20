@@ -9,6 +9,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
 import { getSyncState, setSyncState } from '@/db';
+import { hasLocalData, wipeLocalData } from '@/lib/localData';
 import { supabase } from '@/lib/supabase';
 import {
   entryFromRemote,
@@ -28,7 +29,8 @@ import {
 } from '@/lib/syncMap';
 
 export type SyncStatus = {
-  state: 'off' | 'signed_out' | 'syncing' | 'idle' | 'offline' | 'error';
+  /** 'choose': a different account signed in on a phone that holds another account's log (see chooseForAccount). */
+  state: 'off' | 'signed_out' | 'syncing' | 'idle' | 'offline' | 'error' | 'choose';
   email: string | null;
   lastSync: number | null;
   message: string | null;
@@ -173,10 +175,23 @@ async function syncProducts(db: SQLiteDatabase, userId: string) {
   return changed;
 }
 
-/** When a different account signs in on this phone, back up everything here to it and pull its data fresh. */
+/**
+ * Before syncing for an account that hasn't synced on this phone yet. The first account ever
+ * (the log was kept offline until now) gets this phone's log backed up to it. When the log
+ * belongs to a *different* account (a shared phone), nothing is uploaded until the person
+ * chooses in Account (chooseForAccount), so one person's log never lands in someone else's.
+ * Returns false when it's waiting for that choice.
+ */
 async function prepareForUser(db: SQLiteDatabase, userId: string) {
   const last = await getSyncState(db, 'user_id');
-  if (last === userId) return;
+  if (last === userId) return true;
+  if (last && (await hasLocalData(db))) return false;
+  await takeLocalLog(db, userId);
+  return true;
+}
+
+/** Mark everything on this phone for upload to this account and pull its data fresh. */
+async function takeLocalLog(db: SQLiteDatabase, userId: string) {
   await db.execAsync(`
     UPDATE entries SET dirty = 1;
     UPDATE settings SET dirty = 1;
@@ -185,6 +200,24 @@ async function prepareForUser(db: SQLiteDatabase, userId: string) {
   `);
   await setSyncState(db, 'user_id', userId);
 }
+
+/**
+ * The answer to "this phone has another account's log": keep = add it to the signed-in
+ * account; otherwise remove it from this phone and start fresh with this account's data.
+ */
+export async function chooseForAccount(db: SQLiteDatabase, keep: boolean) {
+  if (!supabase) return;
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user.id;
+  if (!userId) return;
+  if (!keep) await wipeLocalData(db);
+  await takeLocalLog(db, userId);
+  set({ dataVersion: status.dataVersion + 1 });
+  await syncNow(db);
+}
+
+/** Tell screens to reload after the local log changed outside a sync (e.g. it was removed). */
+export const localDataChanged = () => set({ dataVersion: status.dataVersion + 1 });
 
 let running: Promise<void> | null = null;
 
@@ -201,7 +234,10 @@ export function syncNow(db: SQLiteDatabase): Promise<void> {
         return;
       }
       set({ state: 'syncing', email: session.user.email ?? null, message: null });
-      await prepareForUser(db, session.user.id);
+      if (!(await prepareForUser(db, session.user.id))) {
+        set({ state: 'choose', message: null });
+        return;
+      }
       const changed =
         (await syncEntries(db, session.user.id)) + (await syncSettings(db, session.user.id)) + (await syncProducts(db, session.user.id));
       set({

@@ -12,7 +12,9 @@ import { colors, themed } from '@/theme';
 
 const coachError = (e: AiError, detail?: string) =>
   e === 'no_key'
-    ? 'The coach needs a Gemini API key in .env.local (the same one photo recognition uses). Restart Expo after adding it.'
+    ? __DEV__
+      ? 'The coach needs a Gemini API key in .env.local (the same one photo recognition uses). Restart Expo after adding it.'
+      : 'The coach isn’t available in this version of the app.'
     : e === 'blocked'
       ? 'The AI declined to answer that. Try asking another way.'
       : e === 'bad_response'
@@ -95,7 +97,11 @@ export default function Coach() {
               Ask me about food, macros, supplements or your progress. I look at what you logged today, your last 7 days, your goal and
               your supplements before answering.
             </Text>
-            {!aiConfigured() && <Text style={s.warn}>The coach needs a Gemini API key in .env.local, the same one photo recognition uses.</Text>}
+            {!aiConfigured() && (
+              <Text style={s.warn}>
+                {__DEV__ ? 'The coach needs a Gemini API key in .env.local, the same one photo recognition uses.' : 'The coach isn’t available in this version of the app.'}
+              </Text>
+            )}
             <View style={s.starters}>
               {STARTERS.map((q) => (
                 <Pressable key={q} style={({ pressed }) => [s.starter, pressed && { opacity: 0.7 }]} onPress={() => send(q)} disabled={busy}>
