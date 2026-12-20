@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 // googleAuth.ts imports native modules, so the pure readParams function is pulled out of its source.
-const src = readFileSync(new URL('../src/lib/googleAuth.ts', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/lib/googleAuth.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n'); // Windows checkouts use CRLF
 const m = src.match(/export function readParams[\s\S]*?\n}\n/)[0].replace('export ', '').replace(/: string\)/g, ')').replace(/\): Map<string, string>/, ')').replace(/new Map<string, string>\(\)/, 'new Map()');
 const readParams = new Function(m + 'return readParams;')();
 const cases = [
