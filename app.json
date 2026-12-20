@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
@@ -46,7 +46,16 @@
         }
       ],
       "react-native-fast-tflite",
-      "expo-font"
+      "expo-font",
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "color": "#2F6B4F",
+          "enableRemoteNotifications": false
+        }
+      ],
+      "expo-sharing"
     ],
     "extra": {
       "router": {

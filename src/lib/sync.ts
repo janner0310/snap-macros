@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import {
   entryFromRemote,
   entryToRemote,
+  isMissingExtrasError,
   isNetworkError,
   productFromRemote,
   productToRemote,
@@ -20,6 +21,7 @@ import {
   remoteWins,
   settingFromRemote,
   settingToRemote,
+  withoutExtras,
   type LocalEntry,
   type LocalProduct,
   type LocalSetting,
@@ -32,6 +34,8 @@ export type SyncStatus = {
   message: string | null;
   /** Bumps whenever a sync changed local data, so screens know to reload. */
   dataVersion: number;
+  /** The cloud tables need the updated supabase/schema.sql to back up fiber, sugar and sodium. */
+  needsSchemaUpdate?: boolean;
 };
 
 let status: SyncStatus = { state: supabase ? 'signed_out' : 'off', email: null, lastSync: null, message: null, dataVersion: 0 };
@@ -55,9 +59,18 @@ export function useSyncStatus() {
 
 const PAGE = 500;
 
+// False once the cloud said it has no fiber/sugar/sodium columns; rows then go up without them.
+let cloudHasExtras = true;
+
 async function upsertChunks(table: string, rows: object[], onConflict: string) {
   for (let i = 0; i < rows.length; i += PAGE) {
-    const { error } = await supabase!.from(table).upsert(rows.slice(i, i + PAGE), { onConflict });
+    const chunk = rows.slice(i, i + PAGE);
+    let { error } = await supabase!.from(table).upsert(cloudHasExtras ? chunk : withoutExtras(chunk), { onConflict });
+    if (error && cloudHasExtras && isMissingExtrasError(error.message)) {
+      cloudHasExtras = false;
+      set({ needsSchemaUpdate: true });
+      ({ error } = await supabase!.from(table).upsert(withoutExtras(chunk), { onConflict }));
+    }
     if (error) throw new Error(error.message);
   }
 }
@@ -101,9 +114,9 @@ async function syncEntries(db: SQLiteDatabase, userId: string) {
       const local = await db.getFirstAsync<{ updated_at: number }>('SELECT updated_at FROM entries WHERE id = ?', [e.id]);
       if (!remoteWins(e.updated_at, local?.updated_at)) continue;
       await db.runAsync(
-        `INSERT OR REPLACE INTO entries (id, date, ts, slot, name, grams, kcal, protein, carbs, fat, source, updated_at, deleted, dirty)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-        [e.id, e.date, e.ts, e.slot, e.name, e.grams, e.kcal, e.protein, e.carbs, e.fat, e.source, e.updated_at, e.deleted],
+        `INSERT OR REPLACE INTO entries (id, date, ts, slot, name, grams, kcal, protein, carbs, fat, source, fiber, sugar, sodium, micros, updated_at, deleted, dirty)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+        [e.id, e.date, e.ts, e.slot, e.name, e.grams, e.kcal, e.protein, e.carbs, e.fat, e.source, e.fiber, e.sugar, e.sodium, e.micros, e.updated_at, e.deleted],
       );
       changed++;
     }
@@ -149,9 +162,9 @@ async function syncProducts(db: SQLiteDatabase, userId: string) {
       const local = await db.getFirstAsync<{ updated_at: number }>('SELECT updated_at FROM products WHERE barcode = ?', [p.barcode]);
       if (!remoteWins(p.updated_at, local?.updated_at)) continue;
       await db.runAsync(
-        `INSERT OR REPLACE INTO products (barcode, name, brand, kcal, protein, carbs, fat, serving, servingLabel, source, fetchedAt, updated_at, dirty)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-        [p.barcode, p.name, p.brand, p.kcal, p.protein, p.carbs, p.fat, p.serving, p.servingLabel, p.source, p.fetchedAt, p.updated_at],
+        `INSERT OR REPLACE INTO products (barcode, name, brand, kcal, protein, carbs, fat, serving, servingLabel, source, fetchedAt, fiber, sugar, sodium, micros, updated_at, dirty)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+        [p.barcode, p.name, p.brand, p.kcal, p.protein, p.carbs, p.fat, p.serving, p.servingLabel, p.source, p.fetchedAt, p.fiber, p.sugar, p.sodium, p.micros, p.updated_at],
       );
       changed++;
     }

@@ -17,15 +17,31 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { extrasText, Macros } from '@/components/Macros';
 import { addEntry, addPendingPhoto, getPendingPhoto, newId, removePendingPhoto } from '@/db';
 import { aiConfigured, aiErrorMessage, analyzeFood, type AiResult } from '@/lib/ai';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
+import { microsJson, scaleMicros, type Micros } from '@/lib/micros';
 import { recognizeFood, recognizerAvailable, warmUpRecognizer } from '@/lib/foodRecognizer';
 import { guessToItem, type Guess } from '@/lib/guess';
 import { deletePhoto, readPhotoBase64, storePendingPhoto, toJpegBase64 } from '@/lib/photos';
-import { cap, colors, SLOTS, type Slot } from '@/theme';
+import { cap, colors, SLOT_COLOR, SLOT_ICON, SLOTS, type Slot, themed } from '@/theme';
 
-type Item = { name: string; portion: string; g0: number; g: string; kcal: number; protein: number; carbs: number; fat: number; conf: string };
+type Item = {
+  name: string;
+  portion: string;
+  g0: number;
+  g: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber?: number | null;
+  sugar?: number | null;
+  sodium?: number | null;
+  micros?: Micros;
+  conf: string;
+};
 
 type State =
   | { kind: 'choose' }
@@ -40,24 +56,47 @@ const num = (v: string) => {
   return Number.isFinite(x) && x > 0 ? x : 0;
 };
 const scale = (it: Item) => (it.g0 ? num(it.g) / it.g0 : 1);
+const addOpt = (a: number | null, v: number | null | undefined, f: number) => (v == null ? a : (a ?? 0) + v * f);
 const totals = (items: Item[]) =>
-  items.reduce(
-    (a, it) => ({ kcal: a.kcal + it.kcal * scale(it), protein: a.protein + it.protein * scale(it), carbs: a.carbs + it.carbs * scale(it), fat: a.fat + it.fat * scale(it) }),
-    { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+  items.reduce<{ kcal: number; protein: number; carbs: number; fat: number; fiber: number | null; sugar: number | null; sodium: number | null }>(
+    (a, it) => ({
+      kcal: a.kcal + it.kcal * scale(it),
+      protein: a.protein + it.protein * scale(it),
+      carbs: a.carbs + it.carbs * scale(it),
+      fat: a.fat + it.fat * scale(it),
+      fiber: addOpt(a.fiber, it.fiber, scale(it)),
+      sugar: addOpt(a.sugar, it.sugar, scale(it)),
+      sodium: addOpt(a.sodium, it.sodium, scale(it)),
+    }),
+    { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: null, sugar: null, sodium: null },
   );
 const toItems = (r: AiResult): Item[] =>
-  r.items.map((i) => ({ name: i.name, portion: i.portion, g0: i.grams, g: String(r0(i.grams)), kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, conf: i.confidence }));
+  r.items.map((i) => ({
+    name: i.name,
+    portion: i.portion,
+    g0: i.grams,
+    g: String(r0(i.grams)),
+    kcal: i.kcal,
+    protein: i.protein,
+    carbs: i.carbs,
+    fat: i.fat,
+    fiber: i.fiber,
+    sugar: i.sugar,
+    sodium: i.sodium,
+    micros: i.micros,
+    conf: i.confidence,
+  }));
 
 const EXTRAS: Omit<Item, 'g'>[] = [
-  { name: '1 tbsp oil', portion: '', g0: 14, kcal: 124, protein: 0, carbs: 0, fat: 14, conf: '' },
-  { name: '1 tbsp butter', portion: '', g0: 14, kcal: 102, protein: 0.1, carbs: 0, fat: 11.5, conf: '' },
-  { name: '1 tsp sugar', portion: '', g0: 4, kcal: 16, protein: 0, carbs: 4, fat: 0, conf: '' },
-  { name: '1 tbsp mayo', portion: '', g0: 14, kcal: 94, protein: 0.1, carbs: 0.1, fat: 10.3, conf: '' },
+  { name: '1 tbsp oil', portion: '', g0: 14, kcal: 124, protein: 0, carbs: 0, fat: 14, fiber: 0, sugar: 0, sodium: 0, conf: '' },
+  { name: '1 tbsp butter', portion: '', g0: 14, kcal: 102, protein: 0.1, carbs: 0, fat: 11.5, fiber: 0, sugar: 0, sodium: 90, micros: { satFat: 7.3, transFat: 0.5, monoFat: 3, polyFat: 0.4, cholesterol: 30, vitA: 96 }, conf: '' },
+  { name: '1 tsp sugar', portion: '', g0: 4, kcal: 16, protein: 0, carbs: 4, fat: 0, fiber: 0, sugar: 4, sodium: 0, conf: '' },
+  { name: '1 tbsp mayo', portion: '', g0: 14, kcal: 94, protein: 0.1, carbs: 0.1, fat: 10.3, fiber: 0, sugar: 0.1, sodium: 88, micros: { satFat: 1.6, monoFat: 2.4, polyFat: 5.9, cholesterol: 6 }, conf: '' },
 ];
 
 export default function PhotoScreen() {
   const db = useSQLiteContext();
-  const params = useLocalSearchParams<{ date?: string; slot?: string; pendingId?: string }>();
+  const params = useLocalSearchParams<{ date?: string; slot?: string; pendingId?: string; camera?: string }>();
   const [date, setDate] = useState(params.date ?? ymd(new Date()));
   const [slot, setSlot] = useState<Slot>(SLOTS.includes(params.slot as Slot) ? (params.slot as Slot) : defaultSlot());
   const [state, setState] = useState<State>({ kind: params.pendingId ? 'loading' : 'choose' });
@@ -66,6 +105,7 @@ export default function PhotoScreen() {
   const [extra, setExtra] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '' });
   const [saving, setSaving] = useState(false);
   const [onDevice, setOnDevice] = useState(false);
+  const [more, setMore] = useState(false); // 'Missing something?' section open
   const photo = useRef<{ base64: string | null; pendingId: string | null; fileUri: string | null; uri: string | null }>({
     base64: null,
     pendingId: null,
@@ -174,6 +214,14 @@ export default function PhotoScreen() {
     }
   };
 
+  // Opened from Snap meal: go straight to the camera (once). Cancelling leaves the choose screen.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (params.camera !== '1' || params.pendingId || autoOpened.current) return;
+    autoOpened.current = true;
+    pick(true);
+  }, [params.camera, params.pendingId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const queue = async () => {
     const b64 = photo.current.base64;
     if (!b64) return;
@@ -194,7 +242,7 @@ export default function PhotoScreen() {
     setExtra({ name: '', kcal: '', protein: '', carbs: '', fat: '' });
   };
 
-  const save = async () => {
+  const save = async (target: Slot) => {
     if (state.kind !== 'review' || !state.items.length || saving) return;
     setSaving(true);
     try {
@@ -205,13 +253,17 @@ export default function PhotoScreen() {
           id: newId(),
           date,
           ts: ts + i,
-          slot,
+          slot: target,
           name: it.name.trim() || 'Item',
           grams: it.g0 ? num(it.g) : 0,
           kcal: r1(it.kcal * f),
           protein: r1(it.protein * f),
           carbs: r1(it.carbs * f),
           fat: r1(it.fat * f),
+          fiber: it.fiber == null ? null : r1(it.fiber * f),
+          sugar: it.sugar == null ? null : r1(it.sugar * f),
+          sodium: it.sodium == null ? null : Math.round(it.sodium * f),
+          micros: microsJson(scaleMicros(it.micros ?? {}, f)),
           source: 'photo',
         });
       }
@@ -244,18 +296,18 @@ export default function PhotoScreen() {
               </View>
             )}
             <View style={s.bigRow}>
-              <Pressable style={[s.big, { backgroundColor: colors.red }]} onPress={() => pick(true)}>
+              <Pressable style={[s.big, { backgroundColor: colors.accent }]} onPress={() => pick(true)}>
                 <Ionicons name="camera" size={30} color={colors.white} />
                 <Text style={s.bigText}>Take photo</Text>
               </Pressable>
-              <Pressable style={[s.big, { backgroundColor: colors.deep }]} onPress={() => pick(false)}>
+              <Pressable style={[s.big, { backgroundColor: colors.accent }]} onPress={() => pick(false)}>
                 <Ionicons name="images" size={30} color={colors.white} />
                 <Text style={s.bigText}>From gallery</Text>
               </Pressable>
             </View>
             <Text style={s.label}>Or describe it (also adds detail to a photo)</Text>
             <View style={s.row}>
-              <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="2 eggs, toast, black coffee" value={text} onChangeText={setText} returnKeyType="go" onSubmitEditing={() => text.trim() && run(null, text.trim())} />
+              <TextInput placeholderTextColor={colors.mute} style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="2 eggs, toast, black coffee" value={text} onChangeText={setText} returnKeyType="go" onSubmitEditing={() => text.trim() && run(null, text.trim())} />
               <Pressable style={[s.go, !text.trim() && { opacity: 0.4 }]} disabled={!text.trim()} onPress={() => run(null, text.trim())}>
                 <Text style={s.btnText}>Go</Text>
               </Pressable>
@@ -270,14 +322,14 @@ export default function PhotoScreen() {
 
         {state.kind === 'loading' && (
           <View style={s.loading}>
-            <ActivityIndicator color={colors.red} />
+            <ActivityIndicator color={colors.accent} />
             <Text style={s.hint}>Reading your {imageUri ? 'photo' : 'description'}…</Text>
           </View>
         )}
 
         {state.kind === 'queued' && (
           <View style={s.center}>
-            <Ionicons name="cloud-offline" size={40} color={colors.deep} />
+            <Ionicons name="cloud-offline" size={40} color={colors.accent} />
             <Text style={s.title}>Saved for later</Text>
             <Text style={[s.hint, { textAlign: 'center' }]}>
               Your photo is on this phone. When you&apos;re back online, tap the banner on Today to analyze it and log it to {cap(slot)}.
@@ -346,25 +398,17 @@ export default function PhotoScreen() {
 
         {state.kind === 'review' && t && (
           <View>
-            <TextInput style={[s.input, s.titleInput]} value={state.title} onChangeText={(v) => setState({ ...state, title: v })} accessibilityLabel="Meal name" />
-            <View style={s.chips}>
-              {SLOTS.map((x) => (
-                <Pressable key={x} style={[s.chip, slot === x && s.chipOn]} onPress={() => setSlot(x)}>
-                  <Text style={[s.chipText, slot === x && { color: colors.white }]}>{cap(x)}</Text>
-                </Pressable>
-              ))}
-            </View>
-
+            <TextInput placeholderTextColor={colors.mute} style={[s.input, s.titleInput]} value={state.title} onChangeText={(v) => setState({ ...state, title: v })} accessibilityLabel="Meal name" />
             {state.items.length === 0 && <Text style={s.hint}>No items yet. Add one below.</Text>}
             {state.items.map((it, i) => {
               const f = scale(it);
               return (
                 <View key={i} style={s.item}>
                   <View style={s.row}>
-                    <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} value={it.name} onChangeText={(v) => setItem(i, { name: v })} accessibilityLabel="Item name" />
+                    <TextInput placeholderTextColor={colors.mute} style={[s.input, { flex: 1, minWidth: 0 }]} value={it.name} onChangeText={(v) => setItem(i, { name: v })} accessibilityLabel="Item name" />
                     {it.g0 > 0 && (
                       <View style={s.gramWrap}>
-                        <TextInput style={[s.input, s.gram]} keyboardType="decimal-pad" value={it.g} onChangeText={(v) => setItem(i, { g: v })} accessibilityLabel="Grams" />
+                        <TextInput placeholderTextColor={colors.mute} style={[s.input, s.gram]} keyboardType="decimal-pad" value={it.g} onChangeText={(v) => setItem(i, { g: v })} accessibilityLabel="Grams" />
                         <Text style={s.gUnit}>g</Text>
                       </View>
                     )}
@@ -387,6 +431,45 @@ export default function PhotoScreen() {
               </View>
             ) : null}
 
+            <View style={s.total}>
+              <Text style={s.totalBig}>{r0(t.kcal)} kcal</Text>
+              <Macros style={s.totalMacros} protein={t.protein} carbs={t.carbs} fat={t.fat} />
+              {!!extrasText(t) && <Text style={s.totalExtras}>{extrasText(t)}</Text>}
+            </View>
+
+            <Text style={s.addTo}>{saving ? 'Adding…' : 'Add to'}</Text>
+            <View style={s.meals}>
+              {SLOTS.map((x) => {
+                const main = x !== 'drink' && x !== 'supplement';
+                const on = x === slot;
+                const c = SLOT_COLOR[x];
+                return (
+                  <Pressable
+                    key={x}
+                    disabled={!state.items.length || saving}
+                    onPress={() => save(x)}
+                    accessibilityLabel={`Add to ${x}`}
+                    style={({ pressed }) => [
+                      main ? s.mealBtn : s.mealBtnSmall,
+                      { backgroundColor: on ? c.fg : c.bg },
+                      (!state.items.length || saving) && { opacity: 0.4 },
+                      pressed && { transform: [{ scale: 0.96 }] },
+                    ]}
+                  >
+                    <Ionicons name={SLOT_ICON[x]} size={main ? 24 : 18} color={on ? colors.white : c.fg} />
+                    <Text style={[main ? s.mealText : s.mealTextSmall, { color: on ? colors.white : colors.ink }]}>{cap(x)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={s.hint}>AI estimates can be off by 20–30%, mostly on portion size and hidden oil or sauce. Adjust the grams above if needed.</Text>
+
+            <Pressable style={s.moreHead} onPress={() => setMore(!more)}>
+              <Text style={s.moreText}>Missing something? Add oil, sauce or another item</Text>
+              <Ionicons name={more ? 'chevron-up' : 'chevron-down'} size={18} color={colors.mute} />
+            </Pressable>
+            {more && (
+            <>
             <View style={s.chips}>
               {EXTRAS.map((x) => (
                 <Pressable key={x.name} style={s.chip} onPress={() => addItem({ ...x, g: String(x.g0) })}>
@@ -396,10 +479,10 @@ export default function PhotoScreen() {
             </View>
 
             <View style={s.extra}>
-              <TextInput style={s.input} placeholder="Add item" value={extra.name} onChangeText={(v) => setExtra({ ...extra, name: v })} />
+              <TextInput placeholderTextColor={colors.mute} style={s.input} placeholder="Add item" value={extra.name} onChangeText={(v) => setExtra({ ...extra, name: v })} />
               <View style={s.grid}>
                 {(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
-                  <TextInput
+                  <TextInput placeholderTextColor={colors.mute}
                     key={k}
                     style={[s.input, s.cell]}
                     placeholder={k === 'kcal' ? 'kcal' : `${cap(k)} g`}
@@ -413,17 +496,8 @@ export default function PhotoScreen() {
                 <Text style={[s.btnText, { color: colors.ink }]}>Add</Text>
               </Pressable>
             </View>
-
-            <View style={s.total}>
-              <Text style={s.totalBig}>{r0(t.kcal)} kcal</Text>
-              <Text style={s.totalMacros}>
-                P {r0(t.protein)} · C {r0(t.carbs)} · F {r0(t.fat)} g
-              </Text>
-            </View>
-            <Pressable style={[s.btn, (!state.items.length || saving) && { opacity: 0.4 }]} disabled={!state.items.length || saving} onPress={save}>
-              <Text style={s.btnText}>{saving ? 'Saving…' : `Save to ${slot}`}</Text>
-            </Pressable>
-            <Text style={s.hint}>AI estimates can be off by 20–30%, mostly on portion size and hidden oil or sauce. Adjust the grams if needed.</Text>
+            </>
+            )}
           </View>
         )}
       </ScrollView>
@@ -431,44 +505,55 @@ export default function PhotoScreen() {
   );
 }
 
-const s = StyleSheet.create({
-  preview: { width: '100%', height: 240, borderRadius: 16, marginBottom: 14, backgroundColor: colors.card },
-  notice: { backgroundColor: '#FFF4C7', borderRadius: 12, padding: 12, marginBottom: 14 },
-  noticeText: { color: colors.ink, fontSize: 14 },
-  bigRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
-  big: { flex: 1, height: 120, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  bigText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  label: { fontWeight: '600', color: colors.ink, marginBottom: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink, backgroundColor: colors.bg },
-  go: { backgroundColor: colors.deep, borderRadius: 10, height: 46, paddingHorizontal: 18, justifyContent: 'center' },
-  hint: { color: colors.mute, fontSize: 13, marginTop: 8 },
-  loading: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 20 },
-  center: { alignItems: 'center', paddingVertical: 20, gap: 6 },
-  title: { fontSize: 20, fontWeight: '800', color: colors.ink },
-  titleInput: { fontSize: 18, fontWeight: '700', marginBottom: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 },
-  chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.deep, borderColor: colors.deep },
-  chipText: { color: colors.ink, fontWeight: '500' },
-  item: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 10, marginBottom: 8 },
-  gramWrap: { width: 90, justifyContent: 'center' },
-  gram: { paddingRight: 24 },
-  gUnit: { position: 'absolute', right: 10, color: colors.mute },
-  meta: { color: colors.mute, fontSize: 13, marginTop: 6 },
-  guess: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, marginTop: 10 },
-  guessName: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  pct: { backgroundColor: '#E6EFEA', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
-  pctText: { color: colors.deep, fontWeight: '800', fontSize: 13 },
-  ask: { backgroundColor: '#FFF4C7', borderRadius: 12, padding: 12, marginTop: 4 },
-  askText: { color: colors.ink, fontSize: 15 },
-  extra: { backgroundColor: colors.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: colors.line },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  cell: { flexBasis: '22%', flexGrow: 1 },
-  total: { flexDirection: 'row', alignItems: 'baseline', gap: 12, borderTopWidth: 2, borderTopColor: colors.ink, marginTop: 16, paddingTop: 12, flexWrap: 'wrap' },
-  totalBig: { fontSize: 30, fontWeight: '900', color: colors.ink },
-  totalMacros: { fontSize: 15, color: colors.ink, fontWeight: '600' },
-  btn: { backgroundColor: colors.deep, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12, alignSelf: 'stretch', paddingHorizontal: 20 },
-  btnSec: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
-  btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    preview: { width: '100%', height: 240, borderRadius: 16, marginBottom: 14, backgroundColor: colors.card },
+    notice: { backgroundColor: colors.note, borderRadius: 12, padding: 12, marginBottom: 14 },
+    noticeText: { color: colors.ink, fontSize: 14 },
+    bigRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
+    big: { flex: 1, height: 120, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 8 },
+    bigText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    label: { fontWeight: '600', color: colors.ink, marginBottom: 6 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, height: 46, paddingHorizontal: 12, fontSize: 16, color: colors.ink, backgroundColor: colors.bg },
+    go: { backgroundColor: colors.accent, borderRadius: 10, height: 46, paddingHorizontal: 18, justifyContent: 'center' },
+    hint: { color: colors.mute, fontSize: 13, marginTop: 8 },
+    loading: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 20 },
+    center: { alignItems: 'center', paddingVertical: 20, gap: 6 },
+    title: { fontSize: 20, fontWeight: '800', color: colors.ink },
+    titleInput: { fontSize: 18, fontWeight: '700', marginBottom: 12 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 },
+    chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
+    chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    chipText: { color: colors.ink, fontWeight: '500' },
+    item: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 10, marginBottom: 8 },
+    gramWrap: { width: 90, justifyContent: 'center' },
+    gram: { paddingRight: 24 },
+    gUnit: { position: 'absolute', right: 10, color: colors.mute },
+    meta: { color: colors.mute, fontSize: 13, marginTop: 6 },
+    guess: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, marginTop: 10 },
+    guessName: { fontSize: 16, fontWeight: '700', color: colors.ink },
+    pct: { backgroundColor: colors.accentSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
+    pctText: { color: colors.accent, fontWeight: '800', fontSize: 13 },
+    ask: { backgroundColor: colors.note, borderRadius: 12, padding: 12, marginTop: 4 },
+    askText: { color: colors.ink, fontSize: 15 },
+    extra: { backgroundColor: colors.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: colors.line },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+    cell: { flexBasis: '22%', flexGrow: 1 },
+    total: { flexDirection: 'row', alignItems: 'baseline', gap: 12, borderTopWidth: 2, borderTopColor: colors.ink, marginTop: 16, paddingTop: 12, flexWrap: 'wrap' },
+    totalBig: { fontSize: 30, fontWeight: '800', color: colors.ink },
+    totalMacros: { fontSize: 15, color: colors.ink, fontWeight: '600' },
+    totalExtras: { fontSize: 13, color: colors.mute, marginTop: 4 },
+    addTo: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 16, marginBottom: 8 },
+    meals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    mealBtn: { flexBasis: '47%', flexGrow: 1, height: 64, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+    mealText: { fontSize: 16, fontWeight: '700' },
+    mealBtnSmall: { flexBasis: '47%', flexGrow: 1, height: 44, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+    mealTextSmall: { fontSize: 14, fontWeight: '600' },
+    moreHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
+    moreText: { flex: 1, color: colors.ink, fontWeight: '600' },
+    btn: { backgroundColor: colors.accent, borderRadius: 12, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 12, alignSelf: 'stretch', paddingHorizontal: 20 },
+    btnSec: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
+    btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+  }),
+);

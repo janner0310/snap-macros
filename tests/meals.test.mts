@@ -1,0 +1,15 @@
+import { cleanMeals, mealName, mealTotals, sameFoods, toItem } from '@/lib/meals';
+let pass = 0, fail = 0;
+const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+const e = (name: string, grams: number, kcal: number) => ({ id: name, date: 'd', ts: 1, slot: 'lunch' as const, name, grams, kcal, protein: 10, carbs: 1, fat: 1, source: 'database' });
+const a = [e('White rice, cooked', 250, 325), e('Chicken adobo', 150, 285)].map(toItem);
+ok(mealName(a) === 'White rice + Chicken adobo', mealName(a));
+ok(mealName([...a, toItem(e('Fried egg', 46, 90))]) === 'White rice + 2 more', 'more');
+ok(mealName([toItem(e('Creatine (5 g)', 5, 0))]) === 'Creatine', 'strip paren ' + mealName([toItem(e('Creatine (5 g)', 5, 0))]));
+ok(mealTotals(a).kcal === 610 && mealTotals(a).protein === 20, 'totals');
+ok(sameFoods(a, [...a].reverse()), 'order-insensitive');
+ok(!sameFoods(a, [a[0], { ...a[1], grams: 300 }]), 'grams matter');
+ok(!('id' in a[0]) && !('slot' in a[0]), 'no id/slot');
+const c = cleanMeals([{ id: 'x', name: 'L', items: a }, { id: 'y', items: [] }, { id: 3, items: a }, null, { id: 'z', items: [{ name: 5 }] }]);
+ok(c.length === 1 && c[0].items.length === 2 && c[0].items[1].fiber === null, 'clean ' + JSON.stringify(c).slice(0, 80));
+console.log(`${pass}/${pass + fail}`);

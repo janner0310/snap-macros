@@ -3,13 +3,26 @@
 An offline-first nutrition tracker for gym goers, built with Expo (React Native) for Android and iPhone.
 
 ## Features so far
+- **Welcome flow:** the first time you open the app, a few friendly questions, one per screen: your name, kg/cm or lb/ft, age, height and weight, day job and workout days, a quick health check, your goal (with a pace or a date), what drives you, and how you like to eat (balanced, high protein or lower carb). Then it shows a plan made for you. Under 18s, pregnancy, an eating disorder or a health condition get a gentler plan or no calorie cut. "Maybe later" leaves a Finish setting up card on Today. Name, units and motivation can be changed on the Account tab.
 - **Today:** calories and protein/carb/fat progress against your goals, with entries grouped by meal
-- **Add food:** search a built-in offline food database (no internet needed), pick grams or servings, add foods by hand, and log recent foods again with one tap
+- **Add food:** search a built-in offline food database (no internet needed) of about 125 foods, including Filipino dishes (adobo, sinigang, silog plates, pancit), merienda and street food, drinks, and McDonald's Philippines items with their published values. Search works in English or Filipino (kanin, manok, itlog), pick grams or servings, add foods by hand, and log recent foods again with one tap
+- **Fiber, sugar and sodium:** tracked alongside calories, protein, carbs and fat for built-in foods, barcode products (from Open Food Facts), photo estimates and foods added by hand. Today shows fiber against a guide of 14 g per 1,000 kcal and sodium against the WHO limit of 2,000 mg. After updating, re-run `supabase/schema.sql` so cloud backup keeps these values (it is safe to run again).
+- **Key and all nutrients:** tap a food on Today to see its key nutrients (saturated fat, fiber, sugars, cholesterol, sodium, potassium, calcium, iron) with % Daily Value, plus a full label: fat types, cholesterol, 7 minerals and 11 vitamins. Built-in foods carry key-nutrient estimates per 100 g (`src/data/keyNutrients.ts`), barcode products bring whatever their label lists on Open Food Facts, and photo estimates ask the AI for them. Re-run `supabase/schema.sql` so cloud backup keeps them too.
+- **Wins:** milestones for logging (days logged, streaks), body progress (first kilo, a quarter, halfway, three quarters, goal) and habits (protein and calorie targets). A new win pops up once with a short celebration; Progress shows your wins and the next one to aim for, and the Wins screen has every badge plus personal bests. Each week starts with a recap of the week before on Today. Wins are worked out from your log and weigh-ins, and what has been celebrated syncs with your other phones.
+- **Water:** tap + on Today to add a glass. The daily goal follows body weight (about 35 ml per kg) or your own amount, and the glass size is yours to pick (Account > Water goal). Hitting the goal counts toward two Wins, and the AI coach knows today's water.
+- **Reminders:** meal, water, supplement and weekly weigh-in reminders at times you choose (Account > Reminders). They are local notifications scheduled for the next 7 days and rebuilt whenever the app opens or you log something, so a reminder is skipped once that meal is logged, the water goal is reached or the supplements are ticked off. Tapping one opens the right screen. Reminders need the phone app (a new development build after this update) and are saved on each phone separately.
+- **Training and rest days:** pick the weekdays you train (Settings) and, if you like, eat 5 to 15% more on those days. The extra goes to carbs, rest days come down a little so the week still matches your plan, and protein and fat stay the same. Today shows a Training or Rest day chip; tap it to switch that day.
+- **Body:** waist, chest, arms, thighs, hips, neck and body fat with how each has changed (synced), plus private front, side and back progress photos with a then-and-now view. Photos stay on the phone and are never uploaded.
+- **Settings and dark mode:** one Settings screen (gear on Account) for theme (Auto, Light or Dark), units, training days, habits, and a CSV export of the whole food log for Excel or Sheets.
 - **History:** daily totals, plus your 7-day average calories and protein
 - **Barcode scanner:** scan packaged food to get its nutrition from Open Food Facts. Scanned products are saved on the phone, so they work offline next time.
 - **Photo recognition:** take or pick a meal photo (or type what you ate) and AI estimates each item's grams and macros. You review and adjust before saving. Without a Gemini key, or when you're offline, the phone recognizes the dish itself (Google's on-device AIY food model, about 2,000 dishes) and suggests a typical portion. This needs a development build, not Expo Go.
-- **Goals:** calorie and macro targets
-- **Cloud backup and sync (optional):** sign in on the Account tab to back up your log, goals and scanned products to your own Supabase project and sync them across phones. Everything keeps working offline and syncs when you're back online.
+- **Goals and diet plan:** answer a few questions (age, height, weight, day job and workout days, health check, goal weight, pace, eating style) and the app works out your daily calories with the Mifflin-St Jeor formula and sets protein, carbs and fat for lifting. You can still edit the targets by hand. Instead of a pace, you can pick the month you want to reach your goal (for example June 2027): the app works out the weekly pace, warns if it is faster than is safe (over 1% of body weight a week when losing, or 0.5 kg a week when gaining), and the Goals tab counts down the days and tells you whether you are on track.
+- **Repeat meals fast:** an empty meal on Today offers "Same as yesterday" when you ate that meal yesterday. Tap the bookmark on a meal to save it to My meals, then log it again in one tap from Add food.
+- **Supplements:** keep a list of what you take (creatine, fish oil, vitamins and more, from presets or your own) and tick each one off on Today. Ticking logs it in the Supplement meal, so any calories count and it syncs. The list shows the last 7 days for each.
+- **AI coach:** a Coach tab to ask about food, macros, supplements and progress. It sees a summary of today's log, the last 7 days, your goal, weight trend and supplements, and answers in English or Filipino. Uses the same Gemini key as photo recognition; general guidance, not medical advice.
+- **Weight tracking:** log your weight, see it on a chart against your goal weight, your BMI and healthy weight range, your weekly trend, and an estimated date to reach your goal. Profile and weigh-ins sync with cloud backup (no database changes needed).
+- **Cloud backup and sync (optional):** sign in on the Account tab to back up your log, goals and scanned products to your own Supabase project and sync them across phones. Sign in with email or **Continue with Google**. Everything keeps working offline and syncs when you're back online.
 - All data is stored on the phone in SQLite first
 
 ## Next
@@ -37,8 +50,21 @@ Rebuild only after adding native libraries or changing `app.json`. Everyday code
 
 The model (`assets/models/food_v1.tflite`) is Google's AIY food classifier from TF Hub, licensed Apache-2.0.
 
+## Google sign-in (optional)
+The Account tab has a **Continue with Google** button. It stays switched off (and says so) until Google is turned on in your Supabase project:
+1. In Google Cloud, open **Google Auth Platform** (https://console.cloud.google.com/auth/overview) and set up the consent screen: app name, your support email, **Audience: External**. While it's in **Testing**, add the Google accounts that may sign in under **Test users**.
+2. Under **Clients**, create an OAuth client of type **Web application**. Under **Authorized redirect URIs**, add the callback URL shown on Supabase's Google provider page (`https://<your-project>.supabase.co/auth/v1/callback`). Copy the client ID and secret.
+3. In Supabase, open **Authentication -> Sign In / Providers -> Google**, turn it on, paste the client ID and secret, and save.
+4. In Supabase, open **Authentication -> URL Configuration** and add these **Redirect URLs**: `snapmacros://**` (the phone app) and `http://localhost:8081/**` (the web preview).
+5. Google sign-in uses `expo-web-browser`, so it needs a development build made after this feature was added.
+
+No key goes in `.env.local` for this: the client secret stays in Supabase.
+
 ## Check the code
 ```
 npx tsc --noEmit
 npx expo lint
+npm test
 ```
+
+`npm test` runs the automatic checks in `tests/` (food data, diet-plan math, coach summary, saved meals and more). It needs Node 22.15 or newer.

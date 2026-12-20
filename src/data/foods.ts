@@ -1,6 +1,11 @@
 // Built-in offline food database. Values are per 100 g and are approximate
 // averages in the style of USDA FoodData Central. `serving` is a typical
-// portion in grams, used as the default amount when logging.
+// portion in grams, used as the default amount when logging. Filipino dishes and
+// fast food are in foodsPh.ts.
+import { FOODS_PH } from './foodsPh';
+import type { Micros } from '@/lib/micros';
+import { KEY } from './keyNutrients';
+import { EXTRA } from './nutrients';
 
 export type Food = {
   name: string;
@@ -10,9 +15,17 @@ export type Food = {
   protein: number;
   carbs: number;
   fat: number;
+  /** Extra search words, e.g. Tagalog names or brand names. */
+  aliases?: string;
+  /** Per 100 g; filled from nutrients.ts. */
+  fiber?: number;
+  sugar?: number;
+  sodium?: number; // mg
+  /** Key nutrients per 100 g (saturated fat, cholesterol, potassium, calcium, iron, vitamin C); from keyNutrients.ts. */
+  micros?: Micros;
 };
 
-export const FOODS: Food[] = [
+const BASIC: Food[] = [
   // Protein
   { name: 'Chicken breast, cooked', serving: 150, servingLabel: '1 breast', kcal: 165, protein: 31, carbs: 0, fat: 3.6 },
   { name: 'Chicken thigh, cooked, skinless', serving: 120, servingLabel: '1 thigh', kcal: 209, protein: 26, carbs: 0, fat: 10.9 },
@@ -70,8 +83,66 @@ export const FOODS: Food[] = [
   { name: 'Creatine monohydrate', serving: 5, servingLabel: '1 scoop (5 g)', kcal: 0, protein: 0, carbs: 0, fat: 0 },
 ];
 
+// Tagalog and Bisaya words for the basic foods, so "kanin" or "manok" finds them.
+const BASIC_ALIASES: Record<string, string> = {
+  'Chicken breast, cooked': 'manok dibdib',
+  'Chicken thigh, cooked, skinless': 'manok hita',
+  'Egg, whole': 'itlog boiled egg nilagang itlog',
+  'Egg white': 'itlog puti',
+  'Ground beef 90% lean, cooked': 'giniling baka',
+  'Tuna, canned in water': 'tuna isda',
+  'Tilapia, cooked': 'isda tilapia',
+  'Pork tenderloin, cooked': 'baboy lomo',
+  'Shrimp, cooked': 'hipon',
+  'Milk, whole': 'gatas',
+  'Milk, skim': 'gatas',
+  'White rice, cooked': 'kanin rice cup plain rice bugas',
+  'Brown rice, cooked': 'kanin',
+  'Whole wheat bread': 'tinapay',
+  'White bread': 'tinapay loaf',
+  'Potato, baked': 'patatas',
+  'Banana': 'saging lakatan latundan',
+  'Orange': 'dalandan',
+  'Black coffee': 'kape barako',
+  'Cola': 'coke softdrinks soda',
+  'Peanut butter': 'mani',
+  'Avocado': 'abokado',
+};
+
+const withExtras = (f: Food): Food => {
+  const x = EXTRA[f.name];
+  const k = KEY[f.name];
+  return {
+    ...f,
+    ...(x ? { fiber: x[0], sugar: x[1], sodium: x[2] } : {}),
+    ...(k ? { micros: { satFat: k[0], cholesterol: k[1], potassium: k[2], calcium: k[3], iron: k[4], vitC: k[5] } } : {}),
+  };
+};
+
+export const FOODS: Food[] = [...BASIC.map((f) => ({ ...f, aliases: f.aliases ?? BASIC_ALIASES[f.name] })), ...FOODS_PH].map(withExtras);
+
+const norm = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+// The first search word is the food's main local name ("itlog" for eggs), so it ranks above
+// dishes that merely contain it.
+const INDEX = FOODS.map((f) => {
+  const aliases = norm(f.aliases ?? '');
+  return { f, name: norm(f.name), main: aliases.split(' ')[0] ?? '', all: `${norm(f.name)} ${aliases}` };
+});
+
+/** Foods matching every word of the query (in the name or its search words), best matches first. */
 export function searchFoods(q: string): Food[] {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = norm(q).split(' ').filter(Boolean);
   if (!words.length) return FOODS;
-  return FOODS.filter((f) => words.every((w) => f.name.toLowerCase().includes(w)));
+  const hits = INDEX.filter((x) => words.every((w) => x.all.split(' ').some((t) => t.startsWith(w)) || x.all.includes(w)));
+  const score = (x: (typeof INDEX)[number]) =>
+    (x.name.startsWith(words.join(' ')) ? 0 : words.every((w) => x.name.includes(w)) ? 1 : words.length === 1 && x.main === words[0] ? 1.5 : 2) +
+    x.name.length / 1000;
+  return hits.sort((a, b) => score(a) - score(b)).map((x) => x.f);
 }
