@@ -215,7 +215,7 @@ export default function Welcome() {
     try {
       await saveMe(db, { ...me, name: me.name.trim() });
       if (step === 'plan' && plan) {
-        await saveProfile(db, profile);
+        await saveProfile(db, { ...profile, startedOn: today });
         await saveGoals(db, plan.goals);
         await saveWeighIn(db, today, profile.weightKg);
       }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bar } from '@/components/Bar';
+import { CheckInCard } from '@/components/CheckInCard';
 import { Macros } from '@/components/Macros';
 import { Ring } from '@/components/Ring';
 import { WinCelebration } from '@/components/WinCelebration';
@@ -36,6 +37,8 @@ import {
   type Goals,
   type PendingPhoto,
 } from '@/db';
+import type { CheckIn } from '@/lib/checkin';
+import { loadCheckIn } from '@/lib/checkinLoad';
 import { coachLine, fiberGoal, SODIUM_LIMIT } from '@/lib/coach';
 import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, r0, ymd } from '@/lib/dates';
@@ -102,6 +105,9 @@ export default function Today() {
   const [units, setUnits] = useState<Units>('metric');
   const [waterNote, setWaterNote] = useState<string | null>(null);
   const [recap, setRecap] = useState<(Recap & { units: Units }) | null>(null);
+  // A new calorie target to suggest, and the confirmation after it's accepted.
+  const [checkIn, setCheckIn] = useState<CheckIn | null>(null);
+  const [checkInNote, setCheckInNote] = useState<string | null>(null);
 
   // Opening Today from the Progress screen jumps to that day (`at` makes each tap count, even for the same day).
   const [jump, setJump] = useState(params.at);
@@ -111,7 +117,7 @@ export default function Today() {
   }
 
   const load = useCallback(async () => {
-    const [e, g, p, l, sp, y, m, me, welcome, profile, wins] = await Promise.all([
+    const [e, g, p, l, sp, y, m, me, welcome, profile, wins, ci] = await Promise.all([
       entriesForDate(db, date),
       getGoals(db),
       listPendingPhotos(db),
@@ -123,7 +129,9 @@ export default function Today() {
       getWelcome(db),
       getProfile(db),
       loadWins(db),
+      loadCheckIn(db),
     ]);
+    setCheckIn(ci.status === 'adjust' ? ci : null);
     // Celebrate new wins once (not before the welcome flow has been opened).
     if (wins.fresh.length && welcome !== null) {
       setCelebrate({ win: wins.fresh[0], more: wins.fresh.length - 1, line: wins.line });
@@ -421,6 +429,26 @@ export default function Today() {
                 <Text style={s.setupText}>Answer a few quick questions and get calories and macros made for you.</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.accent} />
+            </Pressable>
+          )}
+
+          {checkIn && isToday && (
+            <View style={{ marginBottom: 14 }}>
+              <CheckInCard
+                checkIn={checkIn}
+                units={units}
+                onAnswered={(message) => {
+                  setCheckInNote(message);
+                  load();
+                }}
+              />
+            </View>
+          )}
+          {checkInNote && (
+            <Pressable style={s.checkInNote} onPress={() => setCheckInNote(null)} accessibilityRole="button" accessibilityHint="Hides this message">
+              <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+              <Text style={s.checkInNoteText}>{checkInNote}</Text>
+              <Ionicons name="close" size={18} color={colors.mute} />
             </Pressable>
           )}
 
@@ -752,6 +780,8 @@ const s = themed(() =>
     waterAdd: { flex: 1, height: 44, borderRadius: 12, backgroundColor: colors.protein, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
     waterAddText: { color: colors.white, fontWeight: '800', fontSize: 15 },
     recap: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 14, marginBottom: 14 },
+    checkInNote: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 16, padding: 14, marginBottom: 14 },
+    checkInNoteText: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.ink },
     recapHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     recapEmoji: { fontSize: 28 },
     recapTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },

@@ -15,6 +15,7 @@ import {
   JOBS,
   jobDaysFor,
   MACRO_STYLES,
+  carryOver,
   makePlan,
   maxPace,
   PACES,
@@ -80,6 +81,8 @@ export default function PlanSetup() {
   const [tried, setTried] = useState(false);
   // Weight already on record when the screen opened; only a changed weight is logged as a new weigh-in.
   const [recorded, setRecorded] = useState<string | null>(null);
+  // The plan being edited, so what the app learned from real progress isn't lost.
+  const [prev, setPrev] = useState<Profile | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -89,6 +92,7 @@ export default function PlanSetup() {
       const w = (kg: number) => String(weightIn(kg, u));
       const latest = weights[weights.length - 1]?.kg;
       if (latest) setRecorded(w(latest));
+      setPrev(p);
       if (p) {
         const h = cmToFtIn(p.heightCm);
         const jd = p.job != null && p.gymDays != null ? { job: p.job, gymDays: p.gymDays } : jobDaysFor(p.activity);
@@ -128,7 +132,7 @@ export default function PlanSetup() {
   const useDate = f.byDate && goal !== 'maintain';
   const target = useDate && goalKg > 0 ? paceForDate(goal, weightKg, goalKg, targetDate, today) : null;
   const safeMax = target ? Math.min(target.max, limits.pace) : 0;
-  const profile: Profile = {
+  const answers: Profile = {
     sex: f.sex,
     age: Math.round(num(f.age)),
     heightCm: Math.round(heightCm * 10) / 10,
@@ -143,6 +147,7 @@ export default function PlanSetup() {
     gymDays: f.gymDays,
     care,
   };
+  const profile = carryOver(prev, answers, today);
   const problems = checkProfile(profile, units);
   const plan = problems.length === 0 ? makePlan(profile) : null;
 
@@ -325,7 +330,7 @@ export default function PlanSetup() {
             <Macro label="Fat" g={plan.goals.fat} color={colors.fat} />
           </View>
           <Text style={s.resultNote}>
-            You burn about {r0(plan.maintenance).toLocaleString()} kcal a day.
+            You burn about {r0(plan.maintenance).toLocaleString()} kcal a day{profile.kcalAdjust ? ', based on your own progress' : ''}.
             {plan.dailyChange < -5 ? ` Eating ${r0(-plan.dailyChange)} kcal less than that loses weight.` : ''}
             {plan.dailyChange > 5 ? ` Eating ${r0(plan.dailyChange)} kcal more than that builds muscle with little fat.` : ''}
             {useDate && target && target.required <= safeMax + 0.005 && !plan.floored

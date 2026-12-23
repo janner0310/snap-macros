@@ -3,6 +3,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { entriesForDate, getGoals, getGym, getMe, getProfile, getSupplements, getWater, getWaterPrefs, listDayTypes, listWeighIns, totalsBetween, type Entry, type Goals } from '@/db';
 import { chat, type ChatOutcome, type ChatTurn } from '@/lib/ai';
+import type { CheckIn } from '@/lib/checkin';
+import { loadCheckIn } from '@/lib/checkinLoad';
 import { addDays, monthYear, ymd } from '@/lib/dates';
 import { dayGoals, dayTypeFor, type DayType } from '@/lib/gym';
 import { firstName, WHYS, type Me } from '@/lib/me';
@@ -24,6 +26,8 @@ export type CoachData = {
   water?: { ml: number; goalMl: number };
   /** Whether today is a training or rest day (when training days are set). */
   dayType?: DayType;
+  /** What the calorie check-in found from their log and weigh-ins. */
+  checkIn?: CheckIn;
 };
 
 const r = (x: number) => Math.round(x).toLocaleString('en-US');
@@ -97,6 +101,24 @@ export function describeData(d: CoachData): string {
     );
   }
 
+  const c = d.checkIn;
+  if (c && 'burn' in c) {
+    lines.push(
+      `Calorie check-in (from their own log and weigh-ins over ${c.days} days): ` +
+        (c.status === 'log_gaps'
+          ? 'the log and the weight change do not match, so some food is probably missing from the log.'
+          : `they average ${r(c.avgIntake)} kcal on logged days and seem to burn about ${r(c.burn)} kcal a day. ` +
+            {
+              on_track: 'They are on pace, so the target should stay.',
+              unclear: 'No clear need to change the target yet.',
+              lowest: 'Their target must not go any lower.',
+              eat_less: 'They eat well over their target; the target itself is fine.',
+              eat_more: 'They eat well under their target and should eat up to it.',
+              adjust: c.status === 'adjust' ? `The app suggests changing the target from ${r(c.from)} to ${r(c.to)} kcal; they can accept it on the Goals tab.` : '',
+            }[c.status]),
+    );
+  }
+
   if (d.supplements.length) {
     const taken = new Set(d.today.filter((e) => e.slot === 'supplement').map((e) => e.name));
     lines.push(
@@ -130,7 +152,7 @@ Safety:
 export async function loadCoachData(db: SQLiteDatabase): Promise<CoachData> {
   const now = new Date();
   const day = ymd(now);
-  const [goals, today, week, profile, weights, supplements, me] = await Promise.all([
+  const [goals, today, week, profile, weights, supplements, me, ci] = await Promise.all([
     getGoals(db),
     entriesForDate(db, day),
     totalsBetween(db, addDays(day, -7), day),
@@ -138,6 +160,7 @@ export async function loadCoachData(db: SQLiteDatabase): Promise<CoachData> {
     listWeighIns(db),
     getSupplements(db),
     getMe(db),
+    loadCheckIn(db),
   ]);
   const [ml, wp, gym, types] = await Promise.all([getWater(db, day), getWaterPrefs(db, profile?.weightKg), getGym(db, profile?.gymDays), listDayTypes(db)]);
   const dayType = gym.days.length || types[day] ? dayTypeFor(day, gym, types[day]) : undefined;
@@ -152,6 +175,7 @@ export async function loadCoachData(db: SQLiteDatabase): Promise<CoachData> {
     me,
     water: { ml, goalMl: wp.goalMl },
     dayType,
+    checkIn: ci,
   };
 }
 

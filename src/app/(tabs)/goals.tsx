@@ -3,8 +3,11 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { CheckInCard } from '@/components/CheckInCard';
 import { WeightChart } from '@/components/WeightChart';
 import { DEFAULT_GOALS, deleteWeighIn, getGoals, getMe, getProfile, listWeighIns, saveGoals, saveProfile, saveWeighIn, type Goals } from '@/db';
+import type { CheckIn } from '@/lib/checkin';
+import { loadCheckIn } from '@/lib/checkinLoad';
 import { confirmDestructive } from '@/lib/confirm';
 import { fromYmd, monthYear, weeksFromNow, ymd } from '@/lib/dates';
 import { bmi, bmiLabel, currentPace, healthyRange, makePlan, PACES, paceForDate, weeklyTrend, type Profile, type WeighIn } from '@/lib/plan';
@@ -30,6 +33,8 @@ export default function GoalsScreen() {
   const [weights, setWeights] = useState<WeighIn[]>([]);
   const [kgText, setKgText] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  const [checkIn, setCheckIn] = useState<CheckIn | null>(null);
+  const [checkInNote, setCheckInNote] = useState<string | null>(null);
   const [units, setUnits] = useState<Units>('metric');
   const W = (kg: number) => showWeight(kg, units);
   const P = (kgPerWeek: number) => showPace(kgPerWeek, units);
@@ -37,7 +42,8 @@ export default function GoalsScreen() {
   const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
 
   const load = useCallback(async () => {
-    const [g, p, w, me] = await Promise.all([getGoals(db), getProfile(db), listWeighIns(db), getMe(db)]);
+    const [g, p, w, me, ci] = await Promise.all([getGoals(db), getProfile(db), listWeighIns(db), getMe(db), loadCheckIn(db)]);
+    setCheckIn(ci);
     setUnits(me.units);
     setForm({ kcal: String(g.kcal), protein: String(g.protein), carbs: String(g.carbs), fat: String(g.fat) });
     setProfile(p);
@@ -58,6 +64,7 @@ export default function GoalsScreen() {
     await saveGoals(db, { kcal: n('kcal'), protein: n('protein'), carbs: n('carbs'), fat: n('fat') });
     setNote('Daily targets saved.');
     notify('Goals saved');
+    load();
   };
 
   const logWeight = async () => {
@@ -208,7 +215,7 @@ export default function GoalsScreen() {
             <Text style={s.body}>
               Last 4 weeks: {trend > 0 ? '+' : ''}
               {P(trend)}.{' '}
-              {profile.goal === 'maintain' ? '' : heading ? "You're heading the right way." : 'If this lasts another week or two, adjust your calories.'}
+              {profile.goal === 'maintain' ? '' : heading ? "You're heading the right way." : 'Give it a week or two before changing anything.'}
             </Text>
           )}
 
@@ -220,6 +227,24 @@ export default function GoalsScreen() {
             </Pressable>
           )}
         </View>
+      )}
+
+      {/* Calorie check-in */}
+      {checkInNote && (
+        <View style={s.win}>
+          <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+          <Text style={s.winText}>{checkInNote}</Text>
+        </View>
+      )}
+      {checkIn && (
+        <CheckInCard
+          checkIn={checkIn}
+          units={units}
+          onAnswered={(message) => {
+            setCheckInNote(message);
+            load();
+          }}
+        />
       )}
 
       {/* Weight */}

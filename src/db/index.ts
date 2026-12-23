@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Profile, WeighIn } from '@/lib/plan';
+import { cleanCheckInState, type CheckInState } from '@/lib/checkin';
 import { cleanMeals, type SavedMeal } from '@/lib/meals';
 import { cleanMe, type Me } from '@/lib/me';
 import { scaleMicrosJson } from '@/lib/micros';
@@ -7,6 +8,7 @@ import { cleanList, type Supplement } from '@/lib/supplements';
 import { cleanMeasure, cleanPhotos, type Measurement, type ProgressPhoto } from '@/lib/body';
 import { cleanGym, type DayType, type GymPrefs } from '@/lib/gym';
 import { cleanWaterPrefs, type WaterPrefs } from '@/lib/water';
+import { ymd } from '@/lib/dates';
 import { cleanWinsState, type WinsState } from '@/lib/wins';
 import type { Slot } from '@/theme';
 
@@ -323,6 +325,27 @@ export async function saveGoals(db: SQLiteDatabase, g: Goals) {
     JSON.stringify(g),
     Date.now(),
   ]);
+  changed();
+}
+
+/** The day the targets last changed (null if they never have). */
+export async function goalsChangedOn(db: SQLiteDatabase) {
+  const row = await db.getFirstAsync<{ updated_at: number }>("SELECT updated_at FROM settings WHERE key = 'goals'");
+  return row?.updated_at ? ymd(new Date(row.updated_at)) : null;
+}
+
+/** The last answer to a calorie check-in. */
+export async function getCheckInState(db: SQLiteDatabase): Promise<CheckInState | null> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'checkin'");
+  try {
+    return cleanCheckInState(row?.value ? JSON.parse(row.value) : null);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCheckInState(db: SQLiteDatabase, state: CheckInState) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('checkin', ?, ?, 1)", [JSON.stringify(state), Date.now()]);
   changed();
 }
 

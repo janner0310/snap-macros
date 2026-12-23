@@ -12,7 +12,8 @@
 // - Macro style shifts this: High protein adds 0.2 g/kg of protein; Lower carb takes fat to 35%.
 // - Health check: pregnancy or an eating disorder (now or past) means no calorie cut; a health
 //   condition that affects diet keeps any change to the gentlest pace.
-// These are estimates to start from; real progress over 2-3 weeks tells you more.
+// These are estimates to start from; real progress over 2-3 weeks tells you more, and the
+// calorie check-in (lib/checkin) feeds that back in as kcalAdjust.
 import type { Goals } from '@/db';
 import type { Units } from '@/lib/units';
 
@@ -40,6 +41,10 @@ export type Profile = {
   job?: Job;
   gymDays?: number;
   care?: Care[];
+  /** kcal a day to add to the formula's estimate, learned from real progress (see lib/checkin). */
+  kcalAdjust?: number;
+  /** When this goal began (YYYY-MM-DD). */
+  startedOn?: string;
 };
 
 export const ACTIVITIES: { key: Activity; label: string; detail: string; factor: number }[] = [
@@ -142,7 +147,8 @@ export function currentPace(p: Profile, today: string): number {
   }
   return p.paceKgPerWeek;
 }
-const FLOOR: Record<Sex, number> = { male: 1500, female: 1200 };
+/** Lowest daily calories we ever plan. */
+export const KCAL_FLOOR: Record<Sex, number> = { male: 1500, female: 1200 };
 
 export const bmr = (p: Pick<Profile, 'sex' | 'age' | 'heightCm' | 'weightKg'>) =>
   10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'male' ? 5 : -161);
@@ -171,15 +177,22 @@ export type Plan = {
 
 const round10 = (x: number) => Math.round(x / 10) * 10;
 
+/** The goal the plan works with, after the health check. */
+const allowedGoal = (p: Profile): GoalType => (careLimits(p.care).goals.includes(p.goal) ? p.goal : 'maintain');
+
+/** kcal a day below (-) or above (+) what they burn, for the plan's pace. */
+export function dailyDelta(p: Profile) {
+  const goal = allowedGoal(p);
+  const sign = goal === 'lose' ? -1 : goal === 'gain' ? 1 : 0;
+  return sign === 0 ? 0 : (sign * Math.min(p.paceKgPerWeek, careLimits(p.care).pace) * KCAL_PER_KG) / 7;
+}
+
 export function makePlan(p: Profile): Plan {
   const base = bmr(p);
-  const maintenance = tdee(p);
-  const limits = careLimits(p.care);
-  const goal = limits.goals.includes(p.goal) ? p.goal : 'maintain';
-  const sign = goal === 'lose' ? -1 : goal === 'gain' ? 1 : 0;
-  const pace = sign === 0 ? 0 : Math.min(p.paceKgPerWeek, limits.pace);
-  const wanted = maintenance + (sign * pace * KCAL_PER_KG) / 7;
-  const floor = FLOOR[p.sex];
+  const maintenance = tdee(p) + (Number.isFinite(p.kcalAdjust) ? p.kcalAdjust! : 0);
+  const goal = allowedGoal(p);
+  const wanted = maintenance + dailyDelta(p);
+  const floor = KCAL_FLOOR[p.sex];
   const floored = wanted < floor;
   const kcal = round10(Math.max(wanted, floor));
 
@@ -194,7 +207,7 @@ export function makePlan(p: Profile): Plan {
 
   const diff = Math.abs(p.goalWeightKg - p.weightKg);
   const actualPace = Math.abs(kcal - maintenance) * 7 / KCAL_PER_KG;
-  const weeksToGoal = sign === 0 || diff < 0.05 || actualPace < 0.01 ? null : diff / actualPace;
+  const weeksToGoal = goal === 'maintain' || diff < 0.05 || actualPace < 0.01 ? null : diff / actualPace;
 
   return { bmr: base, maintenance, goals: { kcal, protein, carbs, fat }, dailyChange: kcal - maintenance, floored, weeksToGoal };
 }
@@ -217,6 +230,19 @@ export function checkProfile(p: Partial<Profile>, units: Units = 'metric'): stri
   return out;
 }
 
+/**
+ * Fields to keep when a plan is edited: the learned correction, as long as the things the formula
+ * uses to guess activity are the same, and the start date, as long as the goal is.
+ */
+export function carryOver(prev: Profile | null, next: Profile, today: string): Profile {
+  const sameBody = prev && prev.sex === next.sex && prev.activity === next.activity;
+  return {
+    ...next,
+    ...(sameBody && prev.kcalAdjust ? { kcalAdjust: prev.kcalAdjust } : {}),
+    ...(!prev || prev.goal !== next.goal ? { startedOn: today } : prev.startedOn ? { startedOn: prev.startedOn } : {}),
+  };
+}
+
 export type WeighIn = { date: string; kg: number };
 
 /** Weekly change in kg from weigh-ins in the last `days` days (least-squares slope). Null with too little data. */
@@ -224,7 +250,7 @@ export function weeklyTrend(list: WeighIn[], today: string, days = 28): number |
   const end = Date.parse(today + 'T00:00:00');
   const pts = list
     .map((w) => ({ x: (Date.parse(w.date + 'T00:00:00') - end) / 86400000, y: w.kg }))
-    .filter((p) => p.x <= 0 && p.x > -days);
+    .filter((p) => p.x <= 0 && p.x >= -days);
   if (pts.length < 3) return null;
   const span = Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x));
   if (span < 7) return null;
