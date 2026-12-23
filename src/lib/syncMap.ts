@@ -167,5 +167,12 @@ export const withoutExtras = (rows: object[]) =>
     return copy;
   });
 
+/**
+ * True when Supabase returned no login only because it couldn't reach the server to renew it.
+ * The person is still signed in; the login works again once there's a connection.
+ */
+export const loginUnconfirmed = (error: { name?: string; message?: string } | null | undefined) =>
+  !!error && (error.name === 'AuthRetryableFetchError' || isNetworkError(error.message));
+
 export const isNetworkError = (message: string | undefined) =>
   !!message && /network|fetch|timed? ?out|offline|connection/i.test(message);

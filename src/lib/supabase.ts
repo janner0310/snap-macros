@@ -22,6 +22,21 @@ export const supabase: SupabaseClient | null = cloudConfigured
     })
   : null;
 
+/**
+ * The email of the login saved on this phone, read without contacting the server (null when
+ * signed out). The key is supabase-js's default: sb-<project ref>-auth-token.
+ */
+export function savedLoginEmail(): string | null {
+  if (!supabase) return null;
+  try {
+    const ref = url.replace(/^https?:\/\//, '').split('.')[0];
+    const email = JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`) ?? 'null')?.user?.email;
+    return typeof email === 'string' && email ? email : null;
+  } catch {
+    return null;
+  }
+}
+
 // Only refresh the login token while the app is in the foreground.
 if (supabase) {
   AppState.addEventListener('change', (state) => {

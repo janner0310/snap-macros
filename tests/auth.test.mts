@@ -1,5 +1,6 @@
 // Email sign-in form checks and friendlier wording for Supabase auth errors.
 import { appleName, checkAuth, checkNewPassword, friendlyAuthError, passwordHint, validEmail } from '@/lib/authForm';
+import { loginUnconfirmed } from '@/lib/syncMap';
 
 let pass = 0, fail = 0;
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
@@ -33,5 +34,7 @@ ok(friendlyAuthError('Something odd').text === 'Something odd' && friendlyAuthEr
 
 ok(appleName({ givenName: ' Ana ', familyName: 'Cruz' }).full === 'Ana Cruz' && appleName({ givenName: 'Ana', familyName: null }).full === 'Ana', 'Apple name joined and trimmed');
 ok(appleName(null).full === '' && appleName({ givenName: '', familyName: '  ' }).full === '', 'no name from Apple');
+ok(loginUnconfirmed({ name: 'AuthRetryableFetchError', message: '{}' }) && loginUnconfirmed({ message: 'Network request failed' }), 'no connection to renew the login: still signed in');
+ok(!loginUnconfirmed(null) && !loginUnconfirmed({ name: 'AuthApiError', message: 'Invalid Refresh Token: Refresh Token Not Found' }), 'no login, or a revoked one: signed out');
 console.log(`${pass}/${pass + fail}`);
 process.exit(fail ? 1 : 0);

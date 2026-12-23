@@ -4,6 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SignInButton } from '@/components/SignInButton';
 import { aiErrorMessage, type AiError } from '@/lib/ai';
 import { aiReady } from '@/lib/aiCall';
 import { cloudConfigured } from '@/lib/supabase';
@@ -67,6 +68,7 @@ export default function Coach() {
   };
 
   const empty = msgs.length === 0;
+  const needsSignIn = cloudConfigured && !aiReady();
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -102,6 +104,7 @@ export default function Coach() {
               your supplements before answering.
             </Text>
             {!aiReady() && <Text style={s.warn}>{cloudConfigured ? aiErrorMessage('signin') : coachError('no_key')}</Text>}
+            {needsSignIn && <SignInButton />}
             <View style={s.starters}>
               {STARTERS.map((q) => (
                 <Pressable key={q} style={({ pressed }) => [s.starter, pressed && { opacity: 0.7 }]} onPress={() => send(q)} disabled={busy}>
@@ -122,6 +125,8 @@ export default function Coach() {
               <ActivityIndicator size="small" color={colors.accent} />
               <Text style={s.thinkingText}>Thinking…</Text>
             </View>
+          ) : !empty && needsSignIn ? (
+            <SignInButton />
           ) : undefined
         }
       />

@@ -29,7 +29,7 @@ export type AiItem = {
 export type AiResult = { title: string; kind: string; items: AiItem[]; ask: string };
 
 /** no_key: AI isn't set up for this build (no cloud project, or the function isn't deployed). */
-export type AiError = 'no_key' | 'signin' | 'quota' | 'offline' | 'rate_limited' | 'blocked' | 'bad_response' | 'failed';
+export type AiError = 'no_key' | 'signin' | 'expired' | 'quota' | 'offline' | 'rate_limited' | 'blocked' | 'bad_response' | 'failed';
 
 export type AnalyzeOutcome = { ok: true; result: AiResult } | { ok: false; error: AiError; detail?: string };
 
@@ -132,6 +132,7 @@ export const aiErrorMessage = (e: AiError, detail?: string) =>
       ? 'AI isn’t set up: deploy the "ai" Edge Function and set its GEMINI_API_KEY secret in Supabase (see supabase/functions/ai/index.ts).'
       : 'Detailed AI estimates aren’t available right now. You can still search, scan a barcode or type the food in.',
     signin: 'Sign in on the Account tab (free) to use AI estimates and the coach.',
+    expired: 'Your sign-in wasn’t accepted. On the Account tab, sign out, then sign in again.',
     quota: 'You’ve used today’s AI requests. They reset tomorrow. You can still search, scan or type food in.',
     offline: "You're offline.",
     rate_limited: 'Too many requests right now. Wait a minute and try again.',

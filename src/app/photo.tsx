@@ -18,6 +18,7 @@ import {
   View,
 } from 'react-native';
 import { extrasText, Macros } from '@/components/Macros';
+import { SignInButton } from '@/components/SignInButton';
 import { addEntry, addPendingPhoto, getPendingPhoto, newId, removePendingPhoto } from '@/db';
 import { aiErrorMessage, analyzeFood, type AiResult } from '@/lib/ai';
 import { aiReady } from '@/lib/aiCall';
@@ -53,7 +54,7 @@ type State =
   | { kind: 'review'; title: string; items: Item[]; ask: string }
   | { kind: 'guesses'; guesses: Guess[]; offline: boolean; canQueue: boolean }
   | { kind: 'queued' }
-  | { kind: 'error'; message: string; canQueue: boolean; canRetry?: boolean };
+  | { kind: 'error'; message: string; canQueue: boolean; canRetry?: boolean; signIn?: boolean };
 
 // Typed amounts, capped so a typo can't log a 50 kg portion (see lib/entryCheck).
 const num = (v: string) => {
@@ -155,7 +156,7 @@ export default function PhotoScreen() {
       // Offline: fall back to the phone's own model.
       if (out.error === 'offline' && base64 && (await tryOnDevice(true))) return;
       const canQueue = out.error === 'offline' && !!base64 && !photo.current.pendingId;
-      setState({ kind: 'error', message: aiErrorMessage(out.error, out.detail), canQueue, canRetry: !['no_key', 'signin', 'quota'].includes(out.error) && (!!base64 || !!description) });
+      setState({ kind: 'error', message: aiErrorMessage(out.error, out.detail), canQueue, canRetry: !['no_key', 'signin', 'expired', 'quota'].includes(out.error) && (!!base64 || !!description), signIn: out.error === 'signin' });
     },
     [tryOnDevice],
   );
@@ -301,6 +302,7 @@ export default function PhotoScreen() {
                       : 'Photos are recognized on your phone, no internet needed.'
                     : aiErrorMessage(cloudConfigured ? 'signin' : 'no_key')}
                 </Text>
+                {cloudConfigured && <SignInButton />}
               </View>
             )}
             <View style={s.bigRow}>
@@ -397,6 +399,7 @@ export default function PhotoScreen() {
           <View>
             <Text style={s.title}>{state.canQueue ? "You're offline" : "Couldn't analyze that"}</Text>
             <Text style={s.hint}>{state.canQueue ? 'Save the photo and analyze it when you have a connection.' : state.message}</Text>
+            {state.signIn && <SignInButton />}
             {state.canQueue && (
               <Pressable style={s.btn} onPress={queue}>
                 <Text style={s.btnText}>Save photo for later</Text>

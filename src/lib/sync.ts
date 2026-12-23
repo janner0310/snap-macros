@@ -10,12 +10,13 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
 import { getSyncState, setSyncState } from '@/db';
 import { hasLocalData, wipeLocalData } from '@/lib/localData';
-import { supabase } from '@/lib/supabase';
+import { savedLoginEmail, supabase } from '@/lib/supabase';
 import {
   entryFromRemote,
   entryToRemote,
   isMissingExtrasError,
   isNetworkError,
+  loginUnconfirmed,
   productFromRemote,
   productToRemote,
   pullFrom,
@@ -40,7 +41,9 @@ export type SyncStatus = {
   needsSchemaUpdate?: boolean;
 };
 
-let status: SyncStatus = { state: supabase ? 'signed_out' : 'off', email: null, lastSync: null, message: null, dataVersion: 0 };
+// Start from the login saved on this phone, so a signed-in person isn't shown as signed out while the first sync runs.
+const savedEmail = savedLoginEmail();
+let status: SyncStatus = { state: !supabase ? 'off' : savedEmail ? 'syncing' : 'signed_out', email: savedEmail, lastSync: null, message: null, dataVersion: 0 };
 const subs = new Set<() => void>();
 const set = (patch: Partial<SyncStatus>) => {
   status = { ...status, ...patch };
@@ -221,14 +224,25 @@ export const localDataChanged = () => set({ dataVersion: status.dataVersion + 1 
 
 let running: Promise<void> | null = null;
 
+/** After signing in or out: a sync already running may have read the old login, so wait for it and run again. */
+export async function syncAfterAuth(db: SQLiteDatabase) {
+  if (running) await running;
+  await syncNow(db);
+}
+
 /** Run one sync now (or join the one already running). Safe to call often. */
 export function syncNow(db: SQLiteDatabase): Promise<void> {
   if (!supabase) return Promise.resolve();
   if (running) return running;
   running = (async () => {
     try {
-      const { data } = await supabase.auth.getSession();
+      const { data, error } = await supabase.auth.getSession();
       const session = data.session;
+      if (!session && loginUnconfirmed(error)) {
+        // Still signed in, just no connection to renew the login: don't show them as signed out.
+        set({ state: 'offline', email: savedLoginEmail() ?? status.email, message: null });
+        return;
+      }
       if (!session) {
         set({ state: 'signed_out', email: null, message: null });
         return;

@@ -4,6 +4,7 @@ import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import type { AiError } from '@/lib/ai';
 import { getSyncStatus } from '@/lib/sync';
 import { cloudConfigured, supabase } from '@/lib/supabase';
+import { loginUnconfirmed } from '@/lib/syncMap';
 
 export type GeminiCall = { ok: true; json: any } | { ok: false; error: AiError; detail?: string };
 
@@ -12,8 +13,8 @@ export const aiReady = () => cloudConfigured && !!getSyncStatus().email;
 
 export async function callGemini(kind: 'food' | 'chat', request: object): Promise<GeminiCall> {
   if (!supabase) return { ok: false, error: 'no_key' };
-  const { data: auth } = await supabase.auth.getSession();
-  if (!auth.session) return { ok: false, error: 'signin' };
+  const { data: auth, error: authError } = await supabase.auth.getSession();
+  if (!auth.session) return { ok: false, error: loginUnconfirmed(authError) ? 'offline' : 'signin' };
 
   const { data, error } = await supabase.functions.invoke('ai', { body: { kind, request }, timeout: 70_000 });
   if (!error) return { ok: true, json: data };
@@ -26,7 +27,8 @@ export async function callGemini(kind: 'food' | 'chat', request: object): Promis
     } catch {
       // not JSON
     }
-    if (res.status === 401) return { ok: false, error: 'signin' };
+    // There is a login on this phone, but the server no longer accepts it.
+    if (res.status === 401) return { ok: false, error: 'expired' };
     // Not deployed yet, or deployed without its Gemini key.
     if (res.status === 404 || body?.error === 'not_configured') return { ok: false, error: 'no_key' };
     if (res.status === 429) return { ok: false, error: body?.error === 'quota' ? 'quota' : 'rate_limited' };
