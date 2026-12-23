@@ -3,7 +3,8 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FormScroll } from '@/components/Keyboard';
 import { AboutYou } from '@/components/AboutYou';
 import { AuthForm } from '@/components/AuthForm';
 import { appleAvailable, signInWithApple } from '@/lib/appleAuth';
@@ -57,7 +58,7 @@ export default function Account() {
 
   if (!cloudConfigured || !supabase) {
     return (
-      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={s.page}>
         <AboutYou />
         <HabitLinks />
         <Ionicons name="cloud-outline" size={48} color={colors.accent} />
@@ -71,7 +72,7 @@ export default function Account() {
             <Text style={s.step}>3. Add the project URL and publishable key to .env.local (see .env.example), then restart Expo. For a cloud build, also run: npx eas-cli env:push --path .env.local</Text>
           </>
         )}
-      </ScrollView>
+      </FormScroll>
     );
   }
 
@@ -181,7 +182,7 @@ export default function Account() {
 
   if (sync.state === 'signed_out' || !sync.email) {
     return (
-      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={s.page}>
         <AboutYou />
         <HabitLinks />
         <Ionicons name="cloud-upload-outline" size={48} color={colors.accent} />
@@ -226,13 +227,13 @@ export default function Account() {
         </Text>
       )}
         <Text style={s.small}>Your log keeps working offline either way.</Text>
-      </ScrollView>
+      </FormScroll>
     );
   }
 
   if (sync.state === 'choose') {
     return (
-      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={s.page}>
         <Ionicons name="people-outline" size={48} color={colors.accent} />
         <Text style={s.title}>This phone has another account&apos;s log</Text>
         <Text style={s.body}>
@@ -250,7 +251,7 @@ export default function Account() {
         <Pressable style={[s.btn, s.btnSec]} disabled={choosing} onPress={() => void client.auth.signOut()} accessibilityRole="button">
           <Text style={[s.btnText, { color: colors.ink }]}>Sign out</Text>
         </Pressable>
-      </ScrollView>
+      </FormScroll>
     );
   }
 
@@ -264,7 +265,7 @@ export default function Account() {
           : `Backed up ${ago(sync.lastSync)}`;
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={s.page}>
       <AboutYou />
       <HabitLinks />
       <Ionicons name={sync.state === 'error' ? 'cloud-offline' : 'cloud-done'} size={48} color={sync.state === 'error' ? colors.over : colors.accent} />
@@ -296,7 +297,7 @@ export default function Account() {
           {deleting ? <ActivityIndicator color={colors.over} /> : <Ionicons name="chevron-forward" size={18} color={colors.mute} />}
         </Pressable>
       </View>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

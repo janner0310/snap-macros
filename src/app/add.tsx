@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardView } from '@/components/Keyboard';
 import { extrasText, Macros } from '@/components/Macros';
 import { searchFoods, type Food } from '@/data/foods';
 import { addEntry, getMeals, getRecipes, logItems, newId, recentFoods, saveMeals, type Entry } from '@/db';
@@ -377,7 +378,7 @@ export default function AddFood() {
   );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardView style={{ flex: 1 }}>
       <FlatList
         ref={list}
         data={results}
@@ -413,7 +414,7 @@ export default function AddFood() {
           </Pressable>
         )}
       />
-    </KeyboardAvoidingView>
+    </KeyboardView>
   );
 }
 

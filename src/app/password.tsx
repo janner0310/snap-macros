@@ -4,7 +4,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Linking from 'expo-linking';
 import { router, useGlobalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { FormScroll } from '@/components/Keyboard';
 import { PasswordInput } from '@/components/AuthForm';
 import { checkNewPassword, friendlyAuthError, passwordHint } from '@/lib/authForm';
 import { sessionFromUrl } from '@/lib/googleAuth';
@@ -84,7 +85,7 @@ export default function Password() {
   const hint = passwordHint(password);
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={s.page}>
       {stage === 'loading' && (
         <View style={s.center}>
           <ActivityIndicator color={colors.accent} size="large" />
@@ -159,7 +160,7 @@ export default function Password() {
           </Pressable>
         </View>
       )}
-    </ScrollView>
+    </FormScroll>
   );
 }
 

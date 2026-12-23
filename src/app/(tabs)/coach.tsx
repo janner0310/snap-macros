@@ -2,8 +2,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardView } from '@/components/Keyboard';
 import { SignInButton } from '@/components/SignInButton';
 import { aiErrorMessage, type AiError } from '@/lib/ai';
 import { aiReady } from '@/lib/aiCall';
@@ -71,7 +72,7 @@ export default function Coach() {
   const needsSignIn = cloudConfigured && !aiReady();
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardView style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
         <View style={s.avatar}>
           <Ionicons name="sparkles" size={18} color={colors.accent} />
@@ -151,7 +152,7 @@ export default function Coach() {
         </Pressable>
       </View>
       <Text style={s.foot}>General guidance, not medical advice. A summary of your log is sent to Google Gemini to answer.</Text>
-    </KeyboardAvoidingView>
+    </KeyboardView>
   );
 }
 

@@ -3,7 +3,8 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FormScroll } from '@/components/Keyboard';
 import { getMe, getProfile, listWeighIns, saveGoals, saveProfile, saveWeighIn } from '@/db';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { endOfMonthAfter, monthsBetween, monthYear, r0, weeksFromNow, ymd } from '@/lib/dates';
@@ -166,7 +167,7 @@ export default function PlanSetup() {
   const paces = goal === 'maintain' ? [] : PACES[goal].filter((p) => p.kg <= limits.pace);
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={s.page}>
       <Text style={s.intro}>Answer a few questions and the app works out your daily calories and macros.</Text>
 
       <Text style={s.label}>Sex</Text>
@@ -362,7 +363,7 @@ export default function PlanSetup() {
         These are estimates from the Mifflin-St Jeor formula, the one most dietitians use. Weigh yourself a few times a week and adjust after 2–3 weeks.
         Not medical advice: if you&apos;re pregnant, have a medical condition, or have had an eating disorder, check with a doctor first.
       </Text>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

@@ -5,17 +5,15 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Linking,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardView, RevealScroll } from '@/components/Keyboard';
 import { addEntry, newId, saveProduct, type Product } from '@/db';
 import { scaleMicrosJson } from '@/lib/micros';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
@@ -168,8 +166,8 @@ export default function Scan() {
       )}
 
       {state.kind !== 'scanning' && (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.sheetWrap}>
-          <ScrollView style={s.sheet} contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18 }} keyboardShouldPersistTaps="handled">
+        <KeyboardView style={s.sheetWrap}>
+          <RevealScroll style={s.sheet} contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18 }}>
             {state.kind === 'loading' && (
               <View style={s.loading}>
                 <ActivityIndicator color={colors.accent} />
@@ -256,8 +254,8 @@ export default function Scan() {
                 </Pressable>
               </>
             )}
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </RevealScroll>
+        </KeyboardView>
       )}
     </View>
   );

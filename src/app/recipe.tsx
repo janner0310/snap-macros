@@ -4,7 +4,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FormScroll } from '@/components/Keyboard';
 import { extrasText, Macros } from '@/components/Macros';
 import { searchIngredients, type Food } from '@/data/foods';
 import { getProducts, getRecipes, newId, saveRecipes } from '@/db';
@@ -142,7 +143,7 @@ export default function RecipeScreen() {
   if (!ready) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />;
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={s.page}>
       <Stack.Screen options={{ title: id ? 'Edit recipe' : 'New recipe' }} />
 
       <TextInput
@@ -333,7 +334,7 @@ export default function RecipeScreen() {
           <Text style={[s.linkText, { color: colors.over }]}>Delete recipe</Text>
         </Pressable>
       )}
-    </ScrollView>
+    </FormScroll>
   );
 }
 

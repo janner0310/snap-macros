@@ -4,8 +4,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardView, RevealScroll } from '@/components/Keyboard';
 import { getMe, saveGoals, saveMe, saveProfile, saveWeighIn, setWelcome } from '@/db';
 import { endOfMonthAfter, monthYear, r0, r1, weeksFromNow, ymd } from '@/lib/dates';
 import { DEFAULT_ME, firstName, whyPhrase, WHYS, type Me } from '@/lib/me';
@@ -536,7 +537,7 @@ export default function Welcome() {
   const onCta = step === 'plan' || step === 'young' ? () => finish() : next;
 
   return (
-    <KeyboardAvoidingView style={[s.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardView style={[s.screen, { paddingTop: insets.top }]}>
       {step !== 'hello' && (
         <View style={s.top}>
           <Pressable onPress={back} hitSlop={10} style={s.backBtn} accessibilityLabel="Back">
@@ -549,7 +550,7 @@ export default function Welcome() {
           )}
         </View>
       )}
-      <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <RevealScroll contentContainerStyle={s.page}>
         {body}
         {tried &&
           issues.map((p) => (
@@ -557,7 +558,7 @@ export default function Welcome() {
               {p}
             </Text>
           ))}
-      </ScrollView>
+      </RevealScroll>
       <View style={[s.bottom, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <Pressable style={({ pressed }) => [s.cta, (pressed || saving) && { opacity: 0.8 }]} onPress={onCta} disabled={saving}>
           <Text style={s.ctaText}>{cta}</Text>
@@ -577,7 +578,7 @@ export default function Welcome() {
           </View>
         )}
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardView>
   );
 }
 

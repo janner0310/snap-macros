@@ -2,7 +2,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FormScroll } from '@/components/Keyboard';
 import { getSupplements, newId, saveSupplements, supplementEntries } from '@/db';
 import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, ymd } from '@/lib/dates';
@@ -94,7 +95,7 @@ export default function Supplements() {
   const onList = new Set(list.map((x) => x.name.toLowerCase()));
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={s.page}>
       {list.length > 0 && (
         <>
           <Text style={s.section}>My supplements</Text>
@@ -183,7 +184,7 @@ export default function Supplements() {
         Doses shown are common label amounts, not advice. Follow the product label, and check with a doctor or pharmacist if you take medicine,
         are pregnant, or have a health condition.
       </Text>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

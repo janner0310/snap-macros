@@ -5,7 +5,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FormScroll } from '@/components/Keyboard';
 import { deleteMeasurement, getMe, listMeasurements, listPhotos, newId, saveMeasurement, savePhotos } from '@/db';
 import {
   cleanMeasure,
@@ -144,7 +145,7 @@ export default function Body() {
   const changes = MEASURES.map((m) => ({ m, c: measureChange(list, m.key) })).filter((x) => x.c);
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={s.page}>
       <View style={s.seg}>
         {(
           [
@@ -314,7 +315,7 @@ export default function Body() {
           </View>
         </View>
       </Modal>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

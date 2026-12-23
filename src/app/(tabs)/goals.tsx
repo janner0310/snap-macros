@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FormScroll } from '@/components/Keyboard';
 import { CheckInCard } from '@/components/CheckInCard';
 import { WeightChart } from '@/components/WeightChart';
 import { DEFAULT_GOALS, deleteWeighIn, getGoals, getMe, getProfile, listWeighIns, saveGoals, saveProfile, saveWeighIn, type Goals } from '@/db';
@@ -136,7 +137,7 @@ export default function GoalsScreen() {
   const heading = profile && trend != null && (profile.goal === 'lose' ? trend < -0.05 : profile.goal === 'gain' ? trend > 0.05 : true);
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={s.page}>
       {/* Plan */}
       {!profile ? (
         <View style={[s.card, s.center]}>
@@ -323,7 +324,7 @@ export default function GoalsScreen() {
           <Text style={s.btnText}>Save targets</Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

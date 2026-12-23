@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, View, type ColorValue } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, themed } from '@/theme';
 
@@ -26,6 +26,8 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.mute,
         tabBarStyle: { height: 64 + bottom, paddingTop: 6, paddingBottom: bottom, borderTopColor: colors.line, backgroundColor: colors.card },
+        // More room to type; on iPhone the keyboard already covers the tabs.
+        tabBarHideOnKeyboard: Platform.OS === 'android',
         tabBarLabelStyle: { fontSize: 12, lineHeight: 16, fontWeight: '600', marginTop: 4 },
         headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.ink,

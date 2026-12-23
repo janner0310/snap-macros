@@ -4,7 +4,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FormScroll } from '@/components/Keyboard';
 import { addEntry, deleteEntry, getEntry, newId, updateEntry, type Entry } from '@/db';
 import { confirmDestructive } from '@/lib/confirm';
 import { r0, r1, ymd } from '@/lib/dates';
@@ -118,7 +119,7 @@ export default function EntryDetails() {
     });
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={s.page}>
       {/* Header */}
       <View style={s.head}>
         <View style={[s.icon, { backgroundColor: SLOT_COLOR[slot].bg }]}>
@@ -282,7 +283,7 @@ export default function EntryDetails() {
           <Text style={[s.btnText, { color: colors.over }]}>Delete</Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

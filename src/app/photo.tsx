@@ -7,16 +7,14 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  KeyboardAvoidingView,
   Linking,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardView, RevealScroll } from '@/components/Keyboard';
 import { extrasText, Macros } from '@/components/Macros';
 import { SignInButton } from '@/components/SignInButton';
 import { addEntry, addPendingPhoto, getPendingPhoto, newId, removePendingPhoto } from '@/db';
@@ -287,8 +285,8 @@ export default function PhotoScreen() {
   const t = state.kind === 'review' ? totals(state.items) : null;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <KeyboardView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <RevealScroll contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
         {imageUri && <Image source={{ uri: imageUri }} style={s.preview} resizeMode="cover" accessibilityLabel="Your meal photo" />}
 
         {state.kind === 'choose' && (
@@ -520,8 +518,8 @@ export default function PhotoScreen() {
             )}
           </View>
         )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </RevealScroll>
+    </KeyboardView>
   );
 }
 
