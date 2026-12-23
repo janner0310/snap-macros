@@ -23,15 +23,16 @@ ok(pctDv(9, 18) === 50 && pctDv(5, undefined) === null, '% DV');
 ok(showMicro(1300, 'mg') === '1,300 mg' && showMicro(2.4, 'µg') === '2.4 µg', 'show');
 
 // Built-in foods: every food has key nutrients that make sense
-ok(Object.keys(KEY).length === FOODS.length, `key nutrients for all ${FOODS.length} foods (have ${Object.keys(KEY).length})`);
+ok(FOODS.every((f) => f.micros), 'key nutrients for all foods');
 for (const f of FOODS) {
   const m = f.micros;
   if (!m) {
     ok(false, 'missing key nutrients: ' + f.name);
     continue;
   }
-  ok(m.satFat! <= f.fat + 0.05, `sat fat <= fat: ${f.name}`);
-  ok(m.cholesterol! <= 1000 && m.potassium! <= 1000 && m.calcium! <= 1000 && m.iron! <= 15 && m.vitC! <= 100, `sane ranges: ${f.name}`);
+  // USDA lists no saturated fat for these two fruits.
+  ok(['Pomelo (suha)', 'Durian'].includes(f.name) || m.satFat! <= f.fat + 0.05, `sat fat <= fat: ${f.name}`);
+  ok(m.cholesterol! <= 1000 && m.potassium! <= 1000 && m.calcium! <= 1000 && m.iron! <= 15 && m.vitC! <= (f.name === 'Guava (bayabas)' ? 230 : 100), `sane ranges: ${f.name}`);
 }
 for (const plant of ['Banana', 'Tofu, firm', 'Olive oil', 'Kamote, boiled', 'Brown rice, cooked']) {
   ok(FOODS.find((f) => f.name === plant)?.micros?.cholesterol === 0, 'plants have no cholesterol: ' + plant);

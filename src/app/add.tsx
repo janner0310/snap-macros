@@ -400,7 +400,7 @@ export default function AddFood() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         ListEmptyComponent={<Text style={s.hint}>No match. Try another word, or add it by hand.</Text>}
-        ListFooterComponent={<Text style={[s.hint, { marginTop: 12 }]}>Values are typical averages; home and restaurant portions vary. McDonald&apos;s items use McDonald&apos;s Philippines&apos; published values. Search in English or Filipino, e.g. kanin, manok, itlog.</Text>}
+        ListFooterComponent={<Text style={[s.hint, { marginTop: 12 }]}>Values are typical averages; home and restaurant portions vary. Many Filipino dishes are worked out from a typical home recipe, so build your own under My recipes when you cook it differently. McDonald&apos;s items use McDonald&apos;s Philippines&apos; published values. Search in English or Filipino, e.g. kanin, manok, itlog.</Text>}
         renderItem={({ item }) => (
           <Pressable
             style={[s.food, picked?.name === item.name && { backgroundColor: colors.card }]}

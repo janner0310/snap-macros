@@ -1,7 +1,8 @@
 // Built-in offline food database. Values are per 100 g and are approximate
 // averages in the style of USDA FoodData Central. `serving` is a typical
 // portion in grams, used as the default amount when logging. Filipino dishes and
-// fast food are in foodsPh.ts.
+// fast food are in foodsPh.ts, and more Filipino dishes (worked out from recipes) in dishesPh.ts.
+import { buildDishes, PLAIN_PH } from './dishesPh';
 import { FOODS_PH } from './foodsPh';
 import type { Micros } from '@/lib/micros';
 import { INGREDIENTS } from './ingredients';
@@ -97,7 +98,7 @@ const BASIC_ALIASES: Record<string, string> = {
   'Shrimp, cooked': 'hipon',
   'Milk, whole': 'gatas',
   'Milk, skim': 'gatas',
-  'White rice, cooked': 'kanin rice cup plain rice bugas',
+  'White rice, cooked': 'kanin rice cup plain rice bugas puso hanging rice',
   'Brown rice, cooked': 'kanin',
   'Whole wheat bread': 'tinapay',
   'White bread': 'tinapay loaf',
@@ -120,7 +121,9 @@ const withExtras = (f: Food): Food => {
   };
 };
 
-export const FOODS: Food[] = [...BASIC.map((f) => ({ ...f, aliases: f.aliases ?? BASIC_ALIASES[f.name] })), ...FOODS_PH].map(withExtras);
+const LISTED: Food[] = [...BASIC.map((f) => ({ ...f, aliases: f.aliases ?? BASIC_ALIASES[f.name] })), ...FOODS_PH].map(withExtras);
+
+export const FOODS: Food[] = [...LISTED, ...buildDishes([...LISTED, ...PLAIN_PH, ...INGREDIENTS]), ...PLAIN_PH];
 
 const norm = (t: string) =>
   t
@@ -132,14 +135,17 @@ const norm = (t: string) =>
 
 // The first search word is the food's main local name ("itlog" for eggs), so it ranks above
 // dishes that merely contain it.
-const indexed = (foods: Food[]) =>
+const indexed = (foods: Food[], boost = (_: Food) => 0) =>
   foods.map((f) => {
     const aliases = norm(f.aliases ?? '');
-    return { f, name: norm(f.name), main: aliases.split(' ')[0] ?? '', all: `${norm(f.name)} ${aliases}` };
+    return { f, name: norm(f.name), main: aliases.split(' ')[0] ?? '', all: `${norm(f.name)} ${aliases}`, boost: boost(f) };
   });
 type Index = ReturnType<typeof indexed>;
-const INDEX = indexed(FOODS);
-const COOKING = indexed([...INGREDIENTS, ...FOODS]);
+// Between equally good matches, plain foods come before dishes ("rice" → white rice, not java rice),
+// and raw ingredients come first in recipes.
+const PLAIN = new Set(BASIC.map((f) => f.name));
+const INDEX = indexed(FOODS, (f) => (PLAIN.has(f.name) ? 0.1 : 0));
+const COOKING = [...indexed(INGREDIENTS, () => 0.25), ...INDEX];
 
 /** Foods matching every word of the query (in the name or its search words), best matches first. */
 export const searchFoods = (q: string): Food[] => (norm(q) ? search(INDEX, q) : FOODS);
@@ -151,8 +157,22 @@ export const searchIngredients = (q: string, scanned: Food[] = []): Food[] =>
 function search(index: Index, q: string): Food[] {
   const words = norm(q).split(' ').filter(Boolean);
   const hits = index.filter((x) => words.every((w) => x.all.split(' ').some((t) => t.startsWith(w)) || x.all.includes(w)));
-  const score = (x: Index[number]) =>
-    (x.name.startsWith(words.join(' ')) ? 0 : words.every((w) => x.name.includes(w)) ? 1 : words.length === 1 && x.main === words[0] ? 1.5 : 2) +
-    x.name.length / 1000;
+  const phrase = words.join(' ');
+  // Whole words beat parts of words, so "adobo" finds chicken adobo before adobong mani.
+  const score = (x: Index[number]) => {
+    const own = x.name.split(' ');
+    const match = `${x.name} `.startsWith(`${phrase} `)
+      ? 0
+      : words.length === 1 && x.main === phrase
+        ? 0.4
+        : words.every((w) => own.includes(w))
+          ? 0.5
+          : x.name.startsWith(phrase)
+            ? 1
+            : words.every((w) => x.name.includes(w))
+              ? 1.2
+              : 2;
+    return match - x.boost + x.name.length / 1000;
+  };
   return hits.sort((a, b) => score(a) - score(b)).map((x) => x.f);
 }

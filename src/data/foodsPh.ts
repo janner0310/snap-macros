@@ -62,7 +62,7 @@ export const FOODS_PH: Food[] = [
   per100('Chicken inasal (leg quarter)', 180, '1 paa', 200, 24, 3, 10, 'inasal paa manok grilled mang inasal'),
   per100('Pancit canton', 250, '1 plate', 170, 7, 22, 6, 'pansit canton noodles'),
   per100('Pancit bihon', 250, '1 plate', 140, 6, 22, 3.5, 'pansit bihon noodles'),
-  per100('Pancit palabok', 250, '1 plate', 150, 6, 22, 4.5, 'palabok noodles'),
+  per100('Pancit palabok', 250, '1 plate', 150, 6, 22, 4.5, 'palabok malabon noodles'),
   per100('Instant pancit canton, dry pack', 80, '1 pack', 470, 9, 60, 21, 'lucky me pancit canton instant noodles'),
   per100('Arroz caldo', 350, '1 bowl', 80, 4.5, 11, 2, 'arroz caldo lugaw chicken porridge'),
   per100('Lugaw, plain', 350, '1 bowl', 50, 1, 11, 0.1, 'lugaw rice porridge'),
