@@ -4,6 +4,7 @@ import { cleanCheckInState, type CheckInState } from '@/lib/checkin';
 import { cleanMeals, type SavedMeal } from '@/lib/meals';
 import { cleanMe, type Me } from '@/lib/me';
 import { scaleMicrosJson } from '@/lib/micros';
+import { cleanRecipes, type Recipe } from '@/lib/recipes';
 import { cleanList, type Supplement } from '@/lib/supplements';
 import { cleanMeasure, cleanPhotos, type Measurement, type ProgressPhoto } from '@/lib/body';
 import { cleanGym, type DayType, type GymPrefs } from '@/lib/gym';
@@ -23,7 +24,7 @@ export type Entry = {
   protein: number;
   carbs: number;
   fat: number;
-  source: string; // 'database' | 'manual' | 'barcode' | 'photo'
+  source: string; // 'database' | 'manual' | 'barcode' | 'photo' | 'recipe'
   // Extra nutrients for the logged amount; null when unknown (older entries, some photo guesses).
   fiber?: number | null; // g
   sugar?: number | null; // g
@@ -194,6 +195,11 @@ export async function removePendingPhoto(db: SQLiteDatabase, id: string) {
 
 export function getCachedProduct(db: SQLiteDatabase, barcode: string) {
   return db.getFirstAsync<Product>('SELECT * FROM products WHERE barcode = ?', [barcode]);
+}
+
+/** Every product scanned or typed in from a label, newest first. */
+export function getProducts(db: SQLiteDatabase) {
+  return db.getAllAsync<Product>('SELECT * FROM products ORDER BY fetchedAt DESC');
 }
 
 export async function saveProduct(db: SQLiteDatabase, p: Product) {
@@ -368,6 +374,23 @@ export async function getMeals(db: SQLiteDatabase): Promise<SavedMeal[]> {
 
 export async function saveMeals(db: SQLiteDatabase, list: SavedMeal[]) {
   await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('meals', ?, ?, 1)", [JSON.stringify(list), Date.now()]);
+  changed();
+}
+
+// --- Recipes ---
+
+export async function getRecipes(db: SQLiteDatabase): Promise<Recipe[]> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'recipes'");
+  if (!row?.value) return [];
+  try {
+    return cleanRecipes(JSON.parse(row.value));
+  } catch {
+    return [];
+  }
+}
+
+export async function saveRecipes(db: SQLiteDatabase, list: Recipe[]) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('recipes', ?, ?, 1)", [JSON.stringify(list), Date.now()]);
   changed();
 }
 

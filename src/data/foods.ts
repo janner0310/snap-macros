@@ -4,6 +4,7 @@
 // fast food are in foodsPh.ts.
 import { FOODS_PH } from './foodsPh';
 import type { Micros } from '@/lib/micros';
+import { INGREDIENTS } from './ingredients';
 import { KEY } from './keyNutrients';
 import { EXTRA } from './nutrients';
 
@@ -131,17 +132,26 @@ const norm = (t: string) =>
 
 // The first search word is the food's main local name ("itlog" for eggs), so it ranks above
 // dishes that merely contain it.
-const INDEX = FOODS.map((f) => {
-  const aliases = norm(f.aliases ?? '');
-  return { f, name: norm(f.name), main: aliases.split(' ')[0] ?? '', all: `${norm(f.name)} ${aliases}` };
-});
+const indexed = (foods: Food[]) =>
+  foods.map((f) => {
+    const aliases = norm(f.aliases ?? '');
+    return { f, name: norm(f.name), main: aliases.split(' ')[0] ?? '', all: `${norm(f.name)} ${aliases}` };
+  });
+type Index = ReturnType<typeof indexed>;
+const INDEX = indexed(FOODS);
+const COOKING = indexed([...INGREDIENTS, ...FOODS]);
 
 /** Foods matching every word of the query (in the name or its search words), best matches first. */
-export function searchFoods(q: string): Food[] {
+export const searchFoods = (q: string): Food[] => (norm(q) ? search(INDEX, q) : FOODS);
+
+/** The same search for recipes: raw ingredients, the food list and the person's scanned products. */
+export const searchIngredients = (q: string, scanned: Food[] = []): Food[] =>
+  norm(q) ? search(scanned.length ? [...indexed(scanned), ...COOKING] : COOKING, q) : INGREDIENTS;
+
+function search(index: Index, q: string): Food[] {
   const words = norm(q).split(' ').filter(Boolean);
-  if (!words.length) return FOODS;
-  const hits = INDEX.filter((x) => words.every((w) => x.all.split(' ').some((t) => t.startsWith(w)) || x.all.includes(w)));
-  const score = (x: (typeof INDEX)[number]) =>
+  const hits = index.filter((x) => words.every((w) => x.all.split(' ').some((t) => t.startsWith(w)) || x.all.includes(w)));
+  const score = (x: Index[number]) =>
     (x.name.startsWith(words.join(' ')) ? 0 : words.every((w) => x.name.includes(w)) ? 1 : words.length === 1 && x.main === words[0] ? 1.5 : 2) +
     x.name.length / 1000;
   return hits.sort((a, b) => score(a) - score(b)).map((x) => x.f);

@@ -1,15 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { extrasText, Macros } from '@/components/Macros';
 import { searchFoods, type Food } from '@/data/foods';
-import { addEntry, getMeals, logItems, newId, recentFoods, saveMeals, type Entry } from '@/db';
+import { addEntry, getMeals, getRecipes, logItems, newId, recentFoods, saveMeals, type Entry } from '@/db';
 import { confirmDestructive } from '@/lib/confirm';
 import { mealTotals, type SavedMeal } from '@/lib/meals';
 import { checkManual, kcalFromMacros, MAX_GRAMS } from '@/lib/entryCheck';
 import { microsJson, scaleMicros } from '@/lib/micros';
+import { recipeEntry, servingGrams, tooBig, type Recipe } from '@/lib/recipes';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
 import { cap, colors, SLOTS, type Slot, themed } from '@/theme';
 
@@ -30,19 +31,51 @@ export default function AddFood() {
   const [grams, setGrams] = useState('');
   const [recent, setRecent] = useState<Entry[]>([]);
   const [myMeals, setMyMeals] = useState<SavedMeal[]>([]);
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [recipeId, setRecipeId] = useState<string | null>(null);
+  const [amount, setAmount] = useState('1');
+  const [byGrams, setByGrams] = useState(false);
   const [manual, setManual] = useState(false);
   const [m, setM] = useState({ name: '', grams: '', kcal: '', protein: '', carbs: '', fat: '', fiber: '', sugar: '', sodium: '' });
   const [manualNote, setManualNote] = useState<{ text: string; warn: boolean } | null>(null);
   const list = useRef<FlatList<Food>>(null);
 
-  useEffect(() => {
-    recentFoods(db).then(setRecent);
-    getMeals(db).then(setMyMeals);
-  }, [db]);
+  // On focus, not just on opening, so a recipe made or edited on its own screen shows up here.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      Promise.all([recentFoods(db), getMeals(db), getRecipes(db)]).then(([r, m, c]) => {
+        if (!alive) return;
+        setRecent(r);
+        setMyMeals(m);
+        setRecipes(c);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [db]),
+  );
 
   const results = useMemo(() => searchFoods(q), [q]);
   const g = gramsNum(grams);
   const calc = (per100: number) => (per100 * g) / 100;
+
+  // The recipe being logged, by servings or (when its cooked weight is known) by grams.
+  const recipe = recipes.find((r) => r.id === recipeId) ?? null;
+  const grammed = byGrams && !!recipe?.cookedGrams;
+  const eaten = recipe ? recipeEntry(recipe, grammed ? num(amount) / servingGrams(recipe) : num(amount)) : null;
+  const eatenTooBig = !!eaten && tooBig(eaten);
+  const word = q.trim().toLowerCase();
+  const shownRecipes = word ? recipes.filter((r) => r.name.toLowerCase().includes(word)) : recipes;
+
+  const pickRecipe = (r: Recipe) => {
+    setRecipeId(r.id);
+    setAmount('1');
+    setByGrams(false);
+    setPicked(null);
+    setManual(false);
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  };
 
   const save = async (e: Omit<Entry, 'id' | 'date' | 'ts' | 'slot'>) => {
     await addEntry(db, { ...e, id: newId(), date, ts: Date.now(), slot });
@@ -119,7 +152,7 @@ export default function AddFood() {
           <Ionicons name="barcode" size={22} color={colors.white} />
           <Text style={s.capText}>Barcode</Text>
         </Pressable>
-        <Pressable style={[s.capBtn, s.capSec]} onPress={() => { setManual(!manual); setPicked(null); }}>
+        <Pressable style={[s.capBtn, s.capSec]} onPress={() => { setManual(!manual); setPicked(null); setRecipeId(null); }}>
           <Ionicons name="create" size={22} color={colors.ink} />
           <Text style={[s.capText, { color: colors.ink }]}>By hand</Text>
         </Pressable>
@@ -185,6 +218,97 @@ export default function AddFood() {
           <Pressable style={[s.save, !g && { opacity: 0.4 }]} disabled={!g} onPress={saveFood}>
             <Text style={s.saveText}>Save to {slot}</Text>
           </Pressable>
+        </View>
+      )}
+
+      {recipe && eaten && (
+        <View style={s.panel}>
+          <View style={s.recipeHead}>
+            <Text style={[s.pickedName, { flex: 1 }]}>{recipe.name}</Text>
+            <Pressable
+              onPress={() => router.push({ pathname: '/recipe', params: { id: recipe.id } })}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${recipe.name}`}
+            >
+              <Text style={s.edit}>Edit</Text>
+            </Pressable>
+          </View>
+          <View style={s.row}>
+            <TextInput
+              style={[s.input, { flex: 1, minWidth: 0 }]}
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={setAmount}
+              selectTextOnFocus
+              accessibilityLabel={grammed ? 'Grams' : 'Servings'}
+            />
+            <Text style={s.unit}>{grammed ? 'g' : num(amount) === 1 ? 'serving' : 'servings'}</Text>
+            {[0.5, 1, 2].map((x) => (
+              <Pressable key={x} style={s.mult} onPress={() => setAmount(String(grammed ? r0(servingGrams(recipe) * x) : x))} accessibilityLabel={`${x === 0.5 ? 'Half a' : x} ${x === 2 ? 'servings' : 'serving'}`}>
+                <Text style={s.multText}>{x === 0.5 ? '½' : x}×</Text>
+              </Pressable>
+            ))}
+          </View>
+          {recipe.cookedGrams ? (
+            <View style={s.unitRow}>
+              <Text style={[s.hint, { marginTop: 0 }]}>1 serving = {r0(servingGrams(recipe))} g</Text>
+              <Pressable
+                onPress={() => {
+                  setAmount(String(grammed ? 1 : r0(servingGrams(recipe))));
+                  setByGrams(!grammed);
+                }}
+                hitSlop={10}
+                accessibilityRole="button"
+              >
+                <Text style={s.edit}>{grammed ? 'Use servings' : 'Use grams'}</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Text style={s.hint}>The recipe makes {recipe.servings} {recipe.servings === 1 ? 'serving' : 'servings'}. Add its cooked weight to log in grams.</Text>
+          )}
+          <View style={s.totalsRow}>
+            <Text style={s.totalsBig}>{r0(eaten.kcal).toLocaleString()} kcal</Text>
+            <Macros style={s.totals} digits={1} protein={eaten.protein} carbs={eaten.carbs} fat={eaten.fat} />
+          </View>
+          {!!extrasText(eaten) && <Text style={s.extras}>{extrasText(eaten)}</Text>}
+          {eatenTooBig && <Text style={s.manualNote}>That&apos;s too much for one entry. Check the amount.</Text>}
+          <Pressable style={[s.save, (!num(amount) || eatenTooBig) && { opacity: 0.4 }]} disabled={!num(amount) || eatenTooBig} onPress={() => save(eaten)}>
+            <Text style={s.saveText}>Save to {slot}</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {(!q || shownRecipes.length > 0) && (
+        <View style={{ marginBottom: 12 }}>
+          <Text style={s.section}>My recipes</Text>
+          {shownRecipes.map((r) => {
+            const one = recipeEntry(r, 1);
+            return (
+              <Pressable
+                key={r.id}
+                style={({ pressed }) => [s.myMeal, r.id === recipeId && { borderColor: colors.accent }, pressed && { opacity: 0.6 }]}
+                onPress={() => pickRecipe(r)}
+                accessibilityLabel={`${r.name}, ${r0(one.kcal)} calories per serving`}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={s.foodName} numberOfLines={1}>
+                    {r.name}
+                  </Text>
+                  <Text style={s.foodMeta}>
+                    1 serving · {r0(one.kcal)} kcal · P {r0(one.protein)}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.mute} />
+              </Pressable>
+            );
+          })}
+          {!q && (
+            <Pressable style={s.newRecipe} onPress={() => router.push('/recipe')} accessibilityRole="button">
+              <Ionicons name="add" size={18} color={colors.accent} />
+              <Text style={s.edit}>{recipes.length ? 'New recipe' : 'Build a recipe from what you cook'}</Text>
+            </Pressable>
+          )}
         </View>
       )}
 
@@ -282,6 +406,7 @@ export default function AddFood() {
             style={[s.food, picked?.name === item.name && { backgroundColor: colors.card }]}
             onPress={() => {
               setPicked(item);
+              setRecipeId(null);
               setGrams(String(item.serving));
               setManual(false);
               list.current?.scrollToOffset({ offset: 0, animated: true });
@@ -336,6 +461,10 @@ const s = themed(() =>
     search: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: 14, height: 50, paddingHorizontal: 16, fontSize: 16, marginBottom: 6, color: colors.ink },
     food: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.line, borderRadius: 12 },
     myMeal: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 12, marginBottom: 8 },
+    recipeHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+    edit: { color: colors.accent, fontWeight: '700', fontSize: 14 },
+    unitRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 8 },
+    newRecipe: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
     foodName: { fontSize: 16, fontWeight: '600', color: colors.ink },
     foodMeta: { fontSize: 13, color: colors.mute, marginTop: 2 },
     foodKcal: { fontSize: 16, fontWeight: '700', color: colors.ink },

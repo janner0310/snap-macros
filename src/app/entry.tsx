@@ -17,6 +17,7 @@ const SOURCE: Record<string, string> = {
   manual: 'added by hand',
   barcode: 'from a barcode scan',
   photo: 'from a photo',
+  recipe: 'from your recipe',
 };
 
 // Typed amounts, capped so a typo can't log a 50 kg portion (see lib/entryCheck).
@@ -208,7 +209,9 @@ export default function EntryDetails() {
                 ? 'From the product\'s nutrition label on Open Food Facts. Labels often list only some vitamins and minerals.'
                 : e.source === 'photo'
                   ? 'Estimated by AI from the photo or description, so treat these as a rough guide.'
-                  : 'Only what was entered for this food is known.'}{' '}
+                  : e.source === 'recipe'
+                    ? 'Added up from the ingredients in your recipe. Ingredients that don\'t list a nutrient aren\'t counted in it.'
+                    : 'Only what was entered for this food is known.'}{' '}
             – means not known. Unit: {unit('vitA')} = micrograms.
           </Text>
         </View>
