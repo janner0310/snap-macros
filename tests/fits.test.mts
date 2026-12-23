@@ -53,7 +53,7 @@ ok(misfit({ ...need, fat: 36 }, need) > misfit({ ...need, fat: 9 }, need), 'too 
 ok(fitOf({ ...need, protein: 30 }, need) !== 'great' && fitOf({ ...need, fat: 30 }, need) !== 'great', 'great needs protein and fat right');
 
 // Suggestions across many days
-const base: Omit<FitInput, 'left' | 'need' | 'slot'> = { eaten: new Set(), recent: [], recipes: [], meals: [], hidden: [], sodiumToday: 900 };
+const base: Omit<FitInput, 'left' | 'need' | 'slot'> = { eaten: new Set(), recent: [], recipes: [], meals: [], hidden: [], avoid: [], sodiumToday: 900 };
 const run = (l: Need, goal: number, slot: MealSlot, logged: string[], extra: Partial<FitInput> = {}) => findFits({ ...base, left: l, need: mealNeed(l, goal, slot, logged), slot, ...extra });
 const SCENES: [string, Need, number, MealSlot, string[]][] = [
   ['fresh breakfast', { kcal: 2200, protein: 160, carbs: 230, fat: 70 }, 2200, 'breakfast', []],
@@ -116,7 +116,7 @@ ok(run(left, 1800, 'lunch', ['breakfast'], { recent: [photo] }).some((i) => i.ma
 ok(!run(left, 1800, 'breakfast', [], { recent: [photo] }).some((i) => i.main === 'Carinderia chicken'), 'but not breakfast');
 
 // When the day is done
-const light = lightFits({ eaten: new Set(), hidden: [], sodiumToday: 1500 });
+const light = lightFits({ eaten: new Set(), hidden: [], avoid: [], sodiumToday: 1500 });
 ok(light.length >= 4 && light.every((i) => i.total.kcal <= 132.1), 'light ideas are light');
 
 // Notes

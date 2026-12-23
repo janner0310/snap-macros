@@ -177,6 +177,8 @@ export default function Settings() {
         <View style={s.rowLine} />
         <LinkRow icon="water" color={colors.protein} bg={colors.proteinSoft} title="Water goal" onPress={go('/water')} />
         <View style={s.rowLine} />
+        <LinkRow icon="ban" color={colors.over} bg={colors.overSoft} title="Foods I avoid" onPress={go('/avoid')} />
+        <View style={s.rowLine} />
         <LinkRow icon="flask" color={colors.fat} bg={colors.fatSoft} title="My supplements" onPress={go('/supplements')} />
         <View style={s.rowLine} />
         <LinkRow icon="clipboard" color={colors.carbs} bg={colors.carbsSoft} title="Your plan and targets" onPress={go('/plan')} />

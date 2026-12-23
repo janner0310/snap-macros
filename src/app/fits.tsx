@@ -5,6 +5,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Macros } from '@/components/Macros';
+import { avoidLabel } from '@/data/contains';
 import { logItems, saveHiddenFits } from '@/db';
 import { r0 } from '@/lib/dates';
 import { DONE_KCAL, findFits, fitNotes, LIGHT, lightFits, MEAL_SLOTS, mealNeed, mealsAfter, nextMeal, type Fit, type Idea, type MealSlot } from '@/lib/fits';
@@ -97,6 +98,12 @@ export default function WhatFits() {
         })}
       </View>
 
+      <Pressable style={({ pressed }) => [s.avoid, pressed && { opacity: 0.7 }]} onPress={() => router.push('/avoid')} accessibilityRole="button">
+        <Ionicons name={data.avoid.length ? 'funnel' : 'funnel-outline'} size={16} color={colors.accent} />
+        <Text style={s.avoidText}>{data.avoid.length ? `Leaving out: ${data.avoid.map(avoidLabel).join(', ')}` : 'No pork? Allergies? Set foods to leave out'}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.mute} />
+      </Pressable>
+
       {done ? (
         <View style={s.note}>
           <Text style={s.noteTitle}>{gentle ? 'You’ve had what you planned today' : 'You’ve had today’s calories 👏'}</Text>
@@ -164,6 +171,7 @@ export default function WhatFits() {
             <Text style={s.kcal}>{r0(i.total.kcal).toLocaleString()} kcal</Text>
             <Macros style={s.macros} protein={i.total.protein} carbs={i.total.carbs} fat={i.total.fat} />
           </View>
+          {i.unsure && <Text style={s.unsure}>We don&apos;t know everything in this. Check it for {data.avoid.map(avoidLabel).join(', ')}.</Text>}
           {!done &&
             fitNotes(i, need, left, data.sodiumToday).map((t) => (
               <Text key={t} style={s.small}>
@@ -183,7 +191,7 @@ export default function WhatFits() {
         </View>
       ))}
 
-      {!ideas.length && !done && <Text style={s.small}>Nothing in the list fits this meal. Try another meal, or search for a food.</Text>}
+      {!ideas.length && !done && <Text style={s.small}>Nothing in the list fits this meal{data.avoid.length ? ' and your filters' : ''}. Try another meal, or search for a food.</Text>}
       {ideas.length > shown && (
         <Pressable style={s.more} onPress={() => setShown(shown + PAGE)} accessibilityRole="button">
           <Text style={s.linkText}>Show more ideas</Text>
@@ -194,7 +202,7 @@ export default function WhatFits() {
       </Pressable>
 
       <Text style={s.foot}>
-        These go by calories, protein, carbs and fat, using typical portions. They don&apos;t check for allergies.
+        These go by calories, protein, carbs and fat, using typical portions and recipes.{data.avoid.length ? ' If you have an allergy, always check the label or ask the cook.' : ''}
         {data.care?.includes('condition') || data.care?.includes('pregnant') ? ' Follow what your doctor or dietitian told you first.' : ''}
       </Text>
       {data.hidden.length > 0 && (
@@ -233,6 +241,9 @@ const s = themed(() =>
     slots: { flexDirection: 'row', gap: 8, marginBottom: 14 },
     slot: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 54, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
     slotText: { fontSize: 12, fontWeight: '600', color: colors.mute },
+    avoid: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 14 },
+    avoidText: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.ink },
+    unsure: { fontSize: 13, color: colors.ink, backgroundColor: colors.note, borderRadius: 10, padding: 10, marginTop: 8, lineHeight: 18 },
     need: { fontSize: 17, fontWeight: '700', color: colors.ink },
     small: { fontSize: 13, color: colors.mute, marginTop: 4, lineHeight: 18 },
     link: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },

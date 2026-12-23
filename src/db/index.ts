@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Profile, WeighIn } from '@/lib/plan';
 import { cleanCheckInState, type CheckInState } from '@/lib/checkin';
+import { cleanAvoid, type Avoid } from '@/data/contains';
 import { cleanHidden } from '@/lib/fits';
 import { cleanMeals, type SavedMeal } from '@/lib/meals';
 import { cleanMe, type Me } from '@/lib/me';
@@ -408,6 +409,22 @@ export async function getHiddenFits(db: SQLiteDatabase): Promise<string[]> {
 
 export async function saveHiddenFits(db: SQLiteDatabase, names: string[]) {
   await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('fits_hidden', ?, ?, 1)", [JSON.stringify(names), Date.now()]);
+  changed();
+}
+
+// --- Foods and allergens the person avoids ---
+
+export async function getAvoid(db: SQLiteDatabase): Promise<Avoid[]> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'avoid'");
+  try {
+    return cleanAvoid(row?.value ? JSON.parse(row.value) : null);
+  } catch {
+    return [];
+  }
+}
+
+export async function saveAvoid(db: SQLiteDatabase, list: Avoid[]) {
+  await db.runAsync("INSERT OR REPLACE INTO settings (key, value, updated_at, dirty) VALUES ('avoid', ?, ?, 1)", [JSON.stringify(list), Date.now()]);
   changed();
 }
 

@@ -1,7 +1,7 @@
 // Loads what "What fits my macros?" needs: what's left today and the foods you already eat.
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { FOODS } from '@/data/foods';
-import { entriesForDate, getGoals, getGym, getHiddenFits, getMeals, getProfile, getRecipes, listDayTypes, recentFoods, type Goals } from '@/db';
+import { entriesForDate, getAvoid, getGoals, getGym, getHiddenFits, getMeals, getProfile, getRecipes, listDayTypes, recentFoods, type Goals } from '@/db';
 import { defaultSlot, ymd } from '@/lib/dates';
 import type { FitInput, MealSlot, Need } from '@/lib/fits';
 import { dayGoals, dayTypeFor } from '@/lib/gym';
@@ -20,7 +20,7 @@ export type FitsData = Omit<FitInput, 'need' | 'slot'> & {
 
 export async function loadFits(db: SQLiteDatabase): Promise<FitsData> {
   const date = ymd(new Date());
-  const [entries, base, profile, types, seen, meals, recipes, hidden] = await Promise.all([
+  const [entries, base, profile, types, seen, meals, recipes, hidden, avoid] = await Promise.all([
     entriesForDate(db, date),
     getGoals(db),
     getProfile(db),
@@ -29,6 +29,7 @@ export async function loadFits(db: SQLiteDatabase): Promise<FitsData> {
     getMeals(db),
     getRecipes(db),
     getHiddenFits(db),
+    getAvoid(db),
   ]);
   const gym = await getGym(db, profile?.gymDays);
   // The same targets Today shows, training-day boost included.
@@ -46,6 +47,7 @@ export async function loadFits(db: SQLiteDatabase): Promise<FitsData> {
     recipes,
     meals,
     hidden,
+    avoid,
     care: profile?.care,
   };
 }

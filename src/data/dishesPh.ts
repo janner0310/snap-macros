@@ -188,6 +188,10 @@ const UNCOOKED = new Set(['Kinilaw na isda', 'Fruit salad with cream', 'Mango sh
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
+/** Each dish and the names of its ingredients. Melted-off fat (a negative amount) isn't one. */
+export const dishParts = (): [dish: string, parts: string[]][] =>
+  DISHES.map((d) => [d[0], (Object.entries(d[5]) as [Key, number][]).filter(([, g]) => g > 0).map(([k]) => NAMES[k])]);
+
 /** The dishes above, per 100 g. `known` is every food a recipe can use. */
 export function buildDishes(known: Food[]): Food[] {
   const byName = new Map(known.map((f) => [f.name, f]));

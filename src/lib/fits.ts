@@ -4,6 +4,7 @@
 // A meal gets its usual share of what's left, so lunch leaves room for dinner. Then every main is
 // tried in several portions, with and without rice and vegetables, and the closest match is kept.
 // Protein counts most, then calories, then not going over on fat and carbs.
+import { checkAvoid, type Avoid } from '@/data/contains';
 import { FOODS, type Food } from '@/data/foods';
 import {
   BREAKFAST_MAINS,
@@ -148,6 +149,8 @@ export type Idea = {
   group: string;
   /** Your recipe, saved meal, or something you've logged before. */
   mine: boolean;
+  /** Filters are on, and part of this isn't in our lists, so we can't promise it's free of them. */
+  unsure: boolean;
   parts: Part[];
   total: Need & { sodium: number | null };
   fit: Fit;
@@ -165,6 +168,8 @@ export type FitInput = {
   recipes: Recipe[];
   meals: SavedMeal[];
   hidden: string[];
+  /** Foods and allergens to leave out. */
+  avoid: Avoid[];
   /** Sodium logged so far today, in mg. */
   sodiumToday: number;
   care?: Care[];
@@ -195,7 +200,7 @@ export function findFits(input: FitInput): Idea[] {
   const bestOf = new Map<string, number>();
 
   // Runs for thousands of combinations: add up and compare first, build the suggestion only if it wins.
-  const keep = (main: Size, base: Size | null, side: Size | null, group: string, own?: { id: string; title: string | null; rest?: Size[] }) => {
+  const keep = (main: Size, base: Size | null, side: Size | null, group: string, own?: { id: string; title: string | null; unsure: boolean; rest?: Size[] }) => {
     const v = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
     let salt: number | null = 0;
     let nudge = 0;
@@ -226,10 +231,10 @@ export function findFits(input: FitInput): Idea[] {
     const parts = [main, base, side, ...(own?.rest ?? [])].filter((x) => x != null).map(({ name, amount, item }) => ({ name, amount, item }));
     const total = { kcal: v.kcal, protein: v.protein, carbs: v.carbs, fat: v.fat, sodium: salt };
     if (!found.has(id)) found.set(id, new Map());
-    found.get(id)!.set(side?.name ?? '', { id, title: own?.title ?? null, main: own?.title ?? main.name, group, mine, parts, total, fit: fitOf(total, need), score });
+    found.get(id)!.set(side?.name ?? '', { id, title: own?.title ?? null, main: own?.title ?? main.name, group, mine, unsure: own?.unsure ?? false, parts, total, fit: fitOf(total, need), score });
   };
 
-  const sizes = (names: string[], max = 2) => names.filter((n) => !skip.has(n)).flatMap((n) => sizesOf(n, max));
+  const sizes = (names: string[], max = 2) => names.filter((n) => !skip.has(n) && !checkAvoid([n], input.avoid).clash).flatMap((n) => sizesOf(n, max));
   /** Each main alone and with every base (rice, bread, fruit) and side that fits. */
   const combine = (mains: Partial<Record<Group, string[]>>, bases: Size[] = [], sides: Size[] = [], max?: number) => {
     for (const [group, names] of Object.entries(mains))
@@ -264,29 +269,33 @@ export function findFits(input: FitInput): Idea[] {
 
   // Your own recipes. One with protein and few carbs is probably an ulam, so rice is tried too.
   for (const r of recipes) {
-    if (skip.has(r.name)) continue;
+    const safe = checkAvoid(r.items.map((i) => i.name), input.avoid, r.name);
+    if (skip.has(r.name) || safe.clash) continue;
     const one = recipeEntry(r, 1);
     const ulam = bigMeal && one.protein >= 10 && one.carbs < 25 && !/shake|smoothie|oats/i.test(r.name);
     for (const n of [0.5, 1, 1.5, 2]) {
       const item = recipeEntry(r, n);
       if (tooBig(item) || item.kcal <= 0) continue;
       const main = sized(r.name, `${count(n)} ${n > 1 ? 'servings' : 'serving'}`, item, n);
-      for (const base of [null, ...(ulam ? rice : [])]) keep(main, base, null, 'recipe', { id: `recipe:${r.id}`, title: null });
+      for (const base of [null, ...(ulam ? rice : [])]) keep(main, base, null, 'recipe', { id: `recipe:${r.id}`, title: null, unsure: safe.unsure });
     }
   }
   // Saved meals, as they are.
   for (const m of meals) {
-    if (skip.has(m.name) || mealTotals(m.items).kcal <= 0) continue;
+    const safe = checkAvoid(m.items.map((i) => i.name), input.avoid, m.name);
+    if (skip.has(m.name) || safe.clash || mealTotals(m.items).kcal <= 0) continue;
     const [first, ...rest] = m.items.map((i) => sized(i.name, i.grams > 0 ? `${Math.round(i.grams)} g` : '1 portion', i, 1));
-    keep(first, null, null, 'saved meal', { id: `meal:${m.id}`, title: m.name, rest });
+    keep(first, null, null, 'saved meal', { id: `meal:${m.id}`, title: m.name, unsure: safe.unsure, rest });
   }
   // Things you've logged that aren't in the food list, at the kind of meal you ate them.
   const names = new Set(recipes.map((r) => r.name.toLowerCase()));
   for (const e of input.recent) {
     const sameMeal = e.slot === slot || (bigMeal && (e.slot === 'lunch' || e.slot === 'dinner'));
     if (!sameMeal || e.kcal < 50 || skip.has(e.name) || names.has(e.name.toLowerCase())) continue;
+    const safe = checkAvoid([e.name], input.avoid);
+    if (safe.clash) continue;
     const { slot: _slot, ...item } = e;
-    keep(sized(e.name, e.grams > 0 ? `${Math.round(e.grams)} g, like last time` : 'Same as last time', item, 1), null, null, 'recent', { id: `recent:${e.name.toLowerCase()}`, title: null });
+    keep(sized(e.name, e.grams > 0 ? `${Math.round(e.grams)} g, like last time` : 'Same as last time', item, 1), null, null, 'recent', { id: `recent:${e.name.toLowerCase()}`, title: null, unsure: safe.unsure });
   }
 
   // Weak matches are only worth showing when there's little else.
@@ -318,7 +327,7 @@ function spread(mains: { side: string; idea: Idea }[][]): Idea[] {
 
 /** Something small for when today's calories are used up but you're still hungry. */
 export const LIGHT: Need = { kcal: 120, protein: 12, carbs: 15, fat: 4 };
-export const lightFits = (input: Pick<FitInput, 'eaten' | 'hidden' | 'sodiumToday' | 'care'>) =>
+export const lightFits = (input: Pick<FitInput, 'eaten' | 'hidden' | 'avoid' | 'sodiumToday' | 'care'>) =>
   findFits({ ...input, left: LIGHT, need: LIGHT, slot: 'snack', recent: [], recipes: [], meals: [] });
 
 /** Short, plain reasons under a suggestion. */

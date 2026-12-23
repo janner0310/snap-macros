@@ -1,7 +1,8 @@
 // The AI coach: gathers a short summary of the user's log, goals and supplements,
 // and sends it with the conversation to the AI model.
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { entriesForDate, getGoals, getGym, getMe, getProfile, getSupplements, getWater, getWaterPrefs, listDayTypes, listWeighIns, totalsBetween, type Entry, type Goals } from '@/db';
+import { avoidLabel, type Avoid } from '@/data/contains';
+import { entriesForDate, getAvoid, getGoals, getGym, getMe, getProfile, getSupplements, getWater, getWaterPrefs, listDayTypes, listWeighIns, totalsBetween, type Entry, type Goals } from '@/db';
 import { chat, type ChatOutcome, type ChatTurn } from '@/lib/ai';
 import type { CheckIn } from '@/lib/checkin';
 import { loadCheckIn } from '@/lib/checkinLoad';
@@ -28,6 +29,8 @@ export type CoachData = {
   dayType?: DayType;
   /** What the calorie check-in found from their log and weigh-ins. */
   checkIn?: CheckIn;
+  /** Foods and allergens they avoid. */
+  avoid?: Avoid[];
 };
 
 const r = (x: number) => Math.round(x).toLocaleString('en-US');
@@ -92,6 +95,9 @@ export function describeData(d: CoachData): string {
       lines.push(`Health check: ${care.join('; ')}. Their plan has no aggressive cutting. Be extra gentle, never push weight loss, and suggest checking with their doctor for specifics.`);
   } else lines.push('No body profile or goal set up yet.');
 
+  if (d.avoid?.length)
+    lines.push(`They avoid (diet, faith or allergy): ${d.avoid.map(avoidLabel).join(', ')}. Never suggest a food or dish that contains or is usually cooked with any of these, sauces included. If unsure, say to check the label.`);
+
   const latest = d.weights[d.weights.length - 1];
   if (latest) {
     const trend = weeklyTrend(d.weights, day);
@@ -152,7 +158,7 @@ Safety:
 export async function loadCoachData(db: SQLiteDatabase): Promise<CoachData> {
   const now = new Date();
   const day = ymd(now);
-  const [goals, today, week, profile, weights, supplements, me, ci] = await Promise.all([
+  const [goals, today, week, profile, weights, supplements, me, ci, avoid] = await Promise.all([
     getGoals(db),
     entriesForDate(db, day),
     totalsBetween(db, addDays(day, -7), day),
@@ -161,6 +167,7 @@ export async function loadCoachData(db: SQLiteDatabase): Promise<CoachData> {
     getSupplements(db),
     getMe(db),
     loadCheckIn(db),
+    getAvoid(db),
   ]);
   const [ml, wp, gym, types] = await Promise.all([getWater(db, day), getWaterPrefs(db, profile?.weightKg), getGym(db, profile?.gymDays), listDayTypes(db)]);
   const dayType = gym.days.length || types[day] ? dayTypeFor(day, gym, types[day]) : undefined;
@@ -176,6 +183,7 @@ export async function loadCoachData(db: SQLiteDatabase): Promise<CoachData> {
     water: { ml, goalMl: wp.goalMl },
     dayType,
     checkIn: ci,
+    avoid,
   };
 }
 
