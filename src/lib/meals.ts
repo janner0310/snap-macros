@@ -1,6 +1,8 @@
 // Saved meals ("My meals"): a named group of foods you can log again in one tap. Pure, no I/O.
 import type { Entry } from '@/db';
-import { microsJson, readMicros } from '@/lib/micros';
+import type { Food } from '@/data/foods';
+import { r0, r1 } from '@/lib/dates';
+import { microsJson, readMicros, scaleMicros } from '@/lib/micros';
 
 export type MealItem = Omit<Entry, 'id' | 'date' | 'ts' | 'slot'>;
 export type SavedMeal = { id: string; name: string; items: MealItem[] };
@@ -19,6 +21,24 @@ export const toItem = (e: Entry): MealItem => ({
   micros: e.micros ?? null,
   source: e.source,
 });
+
+/** A food from the list, for the grams eaten. */
+export const foodItem = (f: Food, grams: number): MealItem => {
+  const of = (per100: number) => (per100 * grams) / 100;
+  return {
+    name: f.name,
+    grams,
+    kcal: r1(of(f.kcal)),
+    protein: r1(of(f.protein)),
+    carbs: r1(of(f.carbs)),
+    fat: r1(of(f.fat)),
+    fiber: f.fiber == null ? null : r1(of(f.fiber)),
+    sugar: f.sugar == null ? null : r1(of(f.sugar)),
+    sodium: f.sodium == null ? null : r0(of(f.sodium)),
+    micros: microsJson(scaleMicros(f.micros ?? {}, grams / 100)),
+    source: 'database',
+  };
+};
 
 const short = (name: string) => name.replace(/\s*\(.*?\)\s*/g, ' ').split(',')[0].trim();
 

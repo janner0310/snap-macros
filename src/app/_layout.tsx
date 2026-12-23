@@ -29,6 +29,7 @@ function AppStack() {
     <Stack screenOptions={{ headerTintColor: colors.ink, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="add" options={{ title: 'Add food', presentation: 'modal' }} />
+      <Stack.Screen name="fits" options={{ title: 'What fits my macros?', presentation: 'modal' }} />
       <Stack.Screen name="scan" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
       <Stack.Screen name="photo" options={{ title: 'Photo', presentation: 'modal' }} />
       <Stack.Screen name="entry" options={{ title: 'Food details', presentation: 'modal' }} />

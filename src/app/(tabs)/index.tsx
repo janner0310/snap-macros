@@ -42,6 +42,7 @@ import { loadCheckIn } from '@/lib/checkinLoad';
 import { coachLine, fiberGoal, SODIUM_LIMIT } from '@/lib/coach';
 import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, r0, ymd } from '@/lib/dates';
+import { DONE_KCAL } from '@/lib/fits';
 import { dayGoals, dayTypeFor, type DayType, type GymPrefs } from '@/lib/gym';
 import { greeting, streak, weekStart } from '@/lib/stats';
 import { firstName } from '@/lib/me';
@@ -418,6 +419,23 @@ export default function Today() {
             <QuickBtn icon="barcode-outline" label="Scan" bg={colors.card} fg={colors.ink} iconColor={colors.accent} onPress={() => add('/scan')} />
             <QuickBtn icon="search" label="Search" bg={colors.card} fg={colors.ink} iconColor={colors.accent} onPress={() => add('/add')} />
           </View>
+
+          {isToday && (
+            <Pressable style={({ pressed }) => [s.fits, pressed && { opacity: 0.8 }]} onPress={() => router.push('/fits')} accessibilityRole="button">
+              <View style={[s.setupIcon, { backgroundColor: colors.accentSoft }]}>
+                <Ionicons name="restaurant" size={18} color={colors.accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.setupTitle}>What fits my macros?</Text>
+                <Text style={s.setupText}>
+                  {left >= DONE_KCAL
+                    ? `Ideas for ${r0(left).toLocaleString()} kcal${goals.protein - t.protein >= 5 ? ` and ${r0(goals.protein - t.protein)} g protein` : ''}`
+                    : 'If you’re still hungry, tap here'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.mute} />
+            </Pressable>
+          )}
 
           {setup === 'finish' && (
             <Pressable style={({ pressed }) => [s.setup, pressed && { opacity: 0.8 }]} onPress={() => router.push('/welcome')} accessibilityRole="button">
@@ -842,7 +860,8 @@ const s = themed(() =>
     pending: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.note, borderRadius: 14, padding: 14, marginBottom: 14 },
     pendingText: { flex: 1, color: colors.ink, fontWeight: '600' },
 
-    quick: { flexDirection: 'row', gap: 10, marginBottom: 20 },
+    quick: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+    fits: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 12, marginBottom: 20 },
     qBtn: { flex: 1, height: 84, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6 },
     qOutlined: { borderWidth: 1, borderColor: colors.line },
     qText: { fontWeight: '700', fontSize: 14 },

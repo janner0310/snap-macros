@@ -7,11 +7,10 @@ import { extrasText, Macros } from '@/components/Macros';
 import { searchFoods, type Food } from '@/data/foods';
 import { addEntry, getMeals, getRecipes, logItems, newId, recentFoods, saveMeals, type Entry } from '@/db';
 import { confirmDestructive } from '@/lib/confirm';
-import { mealTotals, type SavedMeal } from '@/lib/meals';
+import { foodItem, mealTotals, type SavedMeal } from '@/lib/meals';
 import { checkManual, kcalFromMacros, MAX_GRAMS } from '@/lib/entryCheck';
-import { microsJson, scaleMicros } from '@/lib/micros';
 import { recipeEntry, servingGrams, tooBig, type Recipe } from '@/lib/recipes';
-import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
+import { defaultSlot, r0, ymd } from '@/lib/dates';
 import { cap, colors, SLOTS, type Slot, themed } from '@/theme';
 
 const num = (v: string) => {
@@ -83,20 +82,7 @@ export default function AddFood() {
   };
 
   const saveFood = () => {
-    if (!picked || !g) return;
-    save({
-      name: picked.name,
-      grams: g,
-      kcal: r1(calc(picked.kcal)),
-      protein: r1(calc(picked.protein)),
-      carbs: r1(calc(picked.carbs)),
-      fat: r1(calc(picked.fat)),
-      fiber: picked.fiber == null ? null : r1(calc(picked.fiber)),
-      sugar: picked.sugar == null ? null : r1(calc(picked.sugar)),
-      sodium: picked.sodium == null ? null : r0(calc(picked.sodium)),
-      micros: microsJson(scaleMicros(picked.micros ?? {}, g / 100)),
-      source: 'database',
-    });
+    if (picked && g) save(foodItem(picked, g));
   };
 
   const manualFood = {
