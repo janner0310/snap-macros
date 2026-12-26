@@ -3,14 +3,18 @@
 //
 // A meal gets its usual share of what's left, so lunch leaves room for dinner. Then every main is
 // tried in several portions, with and without rice and vegetables, and the closest match is kept.
-// Protein counts most, then calories, then not going over on fat and carbs.
+// Protein counts most, then calories, then not going over on fat and carbs. Once a macro is
+// reached, foods that fill the missing ones move up.
 import { checkAvoid, type Avoid } from '@/data/contains';
 import { FOODS, type Food } from '@/data/foods';
 import {
   BREAKFAST_MAINS,
   BREAKFAST_PLATES,
+  CARBY,
+  FATTY,
   FRUITS,
   HAS_VEGETABLES,
+  LEAN,
   MAINS,
   NOT_WHEN_PREGNANT,
   PLATES,
@@ -59,6 +63,42 @@ export function mealNeed(left: Need, goalKcal: number, slot: MealSlot, logged: s
   else if (left.kcal * f < 100) f = Math.min(1, 100 / Math.max(1, left.kcal));
   const part = (v: number) => Math.max(0, v) * f;
   return { kcal: part(left.kcal), protein: part(left.protein), carbs: part(left.carbs), fat: part(left.fat), capped };
+}
+
+// --- When a macro is reached ---
+
+export type Macro = 'protein' | 'carbs' | 'fat';
+const MACROS: Macro[] = ['protein', 'carbs', 'fat'];
+const KCAL: Record<Macro, number> = { protein: 4, carbs: 4, fat: 9 };
+/** Less than this many grams left isn't worth looking for food. */
+const LITTLE: Record<Macro, number> = { protein: 8, carbs: 12, fat: 5 };
+
+/** `done`: macros at 95% of their target or more. `missing`: the ones that still have room. */
+export type Reached = { done: Macro[]; missing: Macro[] };
+
+/** Null until a macro is reached, and when there's nothing useful left to fill or no calories for it. */
+export function reached(left: Need, goals: Need): Reached | null {
+  if (left.kcal < DONE_KCAL) return null;
+  const done = MACROS.filter((k) => goals[k] > 0 && left[k] <= goals[k] * 0.05);
+  const missing = MACROS.filter((k) => !done.includes(k) && left[k] >= LITTLE[k]);
+  return done.length && missing.length ? { done, missing } : null;
+}
+
+/** "protein, carbs and fat" */
+const listed = (x: string[]) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} and ${x[x.length - 1]}` : x[0]);
+export const macroList = (m: Macro[]) => listed(m);
+
+/** What Today says once a macro is reached. `gentle` leaves out the cheering. */
+export function reachedText({ done, missing }: Reached, left: Need, gentle = false): { title: string; text: string } {
+  if (gentle) return { title: 'What fits my macros?', text: `Ideas with ${macroList(missing)} for the rest of today` };
+  const names = macroList(done);
+  const title = `${names[0].toUpperCase()}${names.slice(1)} reached${done.includes('protein') ? ' 💪' : ''}`;
+  // Calories come first: don't promise grams that don't fit in what's left.
+  const fits = missing.reduce((a, k) => a + left[k] * KCAL[k], 0) <= left.kcal * 1.15;
+  const text = fits
+    ? `You still have ${listed(missing.map((k) => `${Math.round(left[k])} g ${k}`))}. See what fits.`
+    : `You have ${Math.round(left.kcal).toLocaleString('en-US')} kcal left, best spent on ${macroList(missing)}. See what fits.`;
+  return { title, text };
 }
 
 // --- Portions ---
@@ -130,14 +170,38 @@ export function misfit(x: Need, need: Need) {
   return gap + 1.6 * short + 0.8 * Math.min(1.5, over(x.fat, need.fat, 12)) + 0.5 * Math.min(1.5, over(x.carbs, need.carbs, 30)) + 0.1 * over(x.protein, need.protein, 30);
 }
 
+/** How much of each missing macro this meal can hold: never more than its calories allow. */
+function room(need: Need, r: Reached): Need {
+  const kcal = r.missing.reduce((a, k) => a + need[k] * KCAL[k], 0);
+  const f = kcal > need.kcal ? need.kcal / kcal : 1;
+  return { kcal: need.kcal, protein: need.protein * f, carbs: need.carbs * f, fat: need.fat * f };
+}
+
+/** Extra cost once a macro is reached: too little of what's missing, or lots more protein. */
+function offTrack(x: Need, need: Need, r: Reached) {
+  const want = room(need, r);
+  let c = 0;
+  for (const k of r.missing) if (k !== 'protein') c += 0.7 * (Math.max(0, want[k] - x[k]) / Math.max(want[k], k === 'fat' ? 5 : 12));
+  // More protein is fine, it just isn't what's missing.
+  if (r.done.includes('protein')) c += 0.7 * Math.min(1.5, Math.max(0, x.protein - need.protein) / Math.max(15, need.kcal * 0.05));
+  return c;
+}
+
+/** With a macro reached, a great fit also fills most of what's missing and isn't mainly protein again. */
+function fills(x: Need, need: Need, r: Reached) {
+  const want = room(need, r);
+  return r.missing.every((k) => x[k] >= want[k] * 0.6) && (!r.done.includes('protein') || (x.protein - need.protein) * 4 <= x.kcal * 0.2);
+}
+
 export type Fit = 'great' | 'good' | 'close';
-export function fitOf(x: Need, need: Need): Fit {
+export function fitOf(x: Need, need: Need, r: Reached | null = null): Fit {
   const great =
+    (!r || fills(x, need, r)) &&
     Math.abs(need.kcal - x.kcal) <= Math.max(50, need.kcal * 0.15) &&
     x.protein >= need.protein * 0.88 - 1 &&
     x.fat <= need.fat + Math.max(4, need.fat * 0.15) &&
     x.carbs <= need.carbs + Math.max(10, need.carbs * 0.15);
-  return great ? 'great' : misfit(x, need) < 0.6 ? 'good' : 'close';
+  return great ? 'great' : misfit(x, need) + (r ? offTrack(x, need, r) : 0) < 0.6 ? 'good' : 'close';
 }
 
 export type Idea = {
@@ -160,6 +224,8 @@ export type Idea = {
 export type FitInput = {
   left: Need;
   need: Need;
+  /** Today's targets, to notice when a macro is reached. */
+  goals?: Need;
   slot: MealSlot;
   /** Names (lower case) of foods logged before. */
   eaten: Set<string>;
@@ -194,16 +260,20 @@ export function findFits(input: FitInput): Idea[] {
   const skip = new Set([...input.hidden, ...(input.care?.includes('pregnant') ? NOT_WHEN_PREGNANT : [])]);
   // Never over what's left today, and not much over this meal's share.
   const most = Math.min(left.kcal + 10, need.kcal * 1.1);
+  const r = input.goals ? reached(left, input.goals) : null;
   const saltLeft = Math.max(0, SODIUM_LIMIT - input.sodiumToday);
   // The best version of each main with each side, so the final list can vary the sides.
   const found = new Map<string, Map<string, Idea>>();
   const bestOf = new Map<string, number>();
 
+  /** Raised while trying snack-like picks at a full meal, so rice and ulam come first when they fit. */
+  let snackCost = 0;
+
   // Runs for thousands of combinations: add up and compare first, build the suggestion only if it wins.
   const keep = (main: Size, base: Size | null, side: Size | null, group: string, own?: { id: string; title: string | null; unsure: boolean; rest?: Size[] }) => {
     const v = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
     let salt: number | null = 0;
-    let nudge = 0;
+    let nudge = snackCost;
     let n = 0;
     const add = (p: Size) => {
       v.kcal += p.v.kcal;
@@ -223,7 +293,7 @@ export function findFits(input: FitInput): Idea[] {
     // Small nudges: usual portions, fewer things to prepare, some fiber, not too salty, food you already eat.
     const mine = !!own || eaten.has(main.name.toLowerCase());
     nudge += 0.03 * (n - 1) - 0.01 * Math.min(8, v.fiber) + 0.25 * Math.min(1, Math.max(0, (salt ?? 0) - saltLeft) / 1500) - (mine ? MINE : 0);
-    const score = misfit(v, need) + nudge;
+    const score = misfit(v, need) + (r ? offTrack(v, need, r) : 0) + nudge;
     const id = own?.id ?? main.name;
     const key = `${id}|${side?.name ?? ''}`;
     if ((bestOf.get(key) ?? Infinity) <= score) return;
@@ -231,7 +301,7 @@ export function findFits(input: FitInput): Idea[] {
     const parts = [main, base, side, ...(own?.rest ?? [])].filter((x) => x != null).map(({ name, amount, item }) => ({ name, amount, item }));
     const total = { kcal: v.kcal, protein: v.protein, carbs: v.carbs, fat: v.fat, sodium: salt };
     if (!found.has(id)) found.set(id, new Map());
-    found.get(id)!.set(side?.name ?? '', { id, title: own?.title ?? null, main: own?.title ?? main.name, group, mine, unsure: own?.unsure ?? false, parts, total, fit: fitOf(total, need), score });
+    found.get(id)!.set(side?.name ?? '', { id, title: own?.title ?? null, main: own?.title ?? main.name, group, mine, unsure: own?.unsure ?? false, parts, total, fit: fitOf(total, need, r), score });
   };
 
   const sizes = (names: string[], max = 2) => names.filter((n) => !skip.has(n) && !checkAvoid([n], input.avoid).clash).flatMap((n) => sizesOf(n, max));
@@ -265,6 +335,20 @@ export function findFits(input: FitInput): Idea[] {
   if (slot === 'snack' || isLight(need)) {
     combine(SNACK_MAINS, [], sizes([...FRUITS, ...ROOTS]));
     combine(SNACKS);
+  }
+
+  // A macro is reached: also try foods that are mostly what's missing, at any meal.
+  if (r) {
+    if (bigMeal && need.kcal >= 350) snackCost = 0.35;
+    const carbs = r.missing.includes('carbs') ? Object.values(CARBY).flat() : [];
+    if (r.missing.includes('protein')) combine(LEAN, carbs.length ? sizes(FRUITS, 1) : []);
+    if (r.missing.includes('fat')) combine(FATTY, sizes(carbs));
+    if (carbs.length) {
+      combine(CARBY, [], sizes(FRUITS, 1));
+      snackCost = 0;
+      if (bigMeal) combine({ vegetable: VEGETABLES }, rice);
+    }
+    snackCost = 0;
   }
 
   // Your own recipes. One with protein and few carbs is probably an ulam, so rice is tried too.
@@ -328,13 +412,19 @@ function spread(mains: { side: string; idea: Idea }[][]): Idea[] {
 /** Something small for when today's calories are used up but you're still hungry. */
 export const LIGHT: Need = { kcal: 120, protein: 12, carbs: 15, fat: 4 };
 export const lightFits = (input: Pick<FitInput, 'eaten' | 'hidden' | 'avoid' | 'sodiumToday' | 'care'>) =>
-  findFits({ ...input, left: LIGHT, need: LIGHT, slot: 'snack', recent: [], recipes: [], meals: [] });
+  findFits({ ...input, left: LIGHT, need: LIGHT, goals: undefined, slot: 'snack', recent: [], recipes: [], meals: [] });
 
 /** Short, plain reasons under a suggestion. */
-export function fitNotes(i: Pick<Idea, 'total'>, need: Need, left: Need, sodiumToday: number): string[] {
+export function fitNotes(i: Pick<Idea, 'total'>, need: Need, left: Need, sodiumToday: number, reach: Reached | null = null): string[] {
   const r = Math.round;
   const out: string[] = [];
-  if (need.protein >= 5) out.push(i.total.protein >= need.protein * 0.95 ? `Covers the ${r(need.protein)} g protein you need` : `${r(i.total.protein)} of the ${r(need.protein)} g protein you need`);
+  if (reach) {
+    const has = reach.missing.filter((k) => i.total[k] >= 3);
+    const full = has.filter((k) => i.total[k] >= left[k] * 0.95);
+    if (full.length) out.push(`Covers the ${listed(full.map((k) => `${r(left[k])} g ${k}`))} you have left`);
+    const part = has.filter((k) => !full.includes(k));
+    if (part.length) out.push(`Adds ${listed(part.map((k) => `${r(i.total[k])} of the ${r(left[k])} g ${k}`))} you have left`);
+  } else if (need.protein >= 5) out.push(i.total.protein >= need.protein * 0.95 ? `Covers the ${r(need.protein)} g protein you need` : `${r(i.total.protein)} of the ${r(need.protein)} g protein you need`);
   for (const k of ['fat', 'carbs'] as const) {
     const extra = i.total[k] - Math.max(0, left[k]);
     if (extra >= (k === 'fat' ? 5 : 10)) out.push(`${r(extra)} g over today’s ${k}`);

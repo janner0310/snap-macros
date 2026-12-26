@@ -50,6 +50,7 @@ export const INGREDIENTS: Food[] = [
   food('Quail egg', 45, '5 eggs', 'itlog pugo', [158, 13, 0.41, 11.1, 0, 0.4, 141, 3.56, 844, 132, 64, 3.65, 0]),
   food('Duck egg', 70, '1 egg', 'itlog pato itik', [185, 12.8, 1.45, 13.8, 0, 0.93, 146, 3.68, 884, 222, 64, 3.85, 0]),
   food('Egg yolk', 18, '1 large yolk', 'itlog pula', [322, 15.9, 3.59, 26.5, 0, 0.56, 48, 9.55, 1080, 109, 129, 2.73, 0]),
+  food('Clams, raw', 200, '200 g, no shells', 'halaan tulya clam', [86, 14.7, 3.56, 0.96, 0, 0, 601, 0.19, 30.6, 45.9, 38.8, 1.62, 0]),
   // Sauces, oils and seasonings
   food('Cooking oil (vegetable)', 14, '1 tbsp', 'mantika oil', [884, 0, 0, 100, 0, 0, 0, 15.3, 0, 0, 0, 0.02, 0]),
   food('Palm oil', 14, '1 tbsp', 'mantika', [884, 0, 0, 100, 0, 0, 0, 49.3, 0, 0, 0, 0.01, 0]),
@@ -92,6 +93,7 @@ export const INGREDIENTS: Food[] = [
   food('Mung beans (monggo), dry', 207, '1 cup', 'munggo monggo balatong', [347, 23.9, 62.6, 1.15, 16.3, 6.6, 15, 0.348, 0, 1250, 132, 6.74, 4.8]),
   food('Glass noodles (sotanghon), dry', 100, '100 g', 'sotanghon vermicelli', [351, 0.16, 86.1, 0.06, 0.5, 0, 10, 0.017, 0, 10, 25, 2.17, 0]),
   food('Egg noodles, dry', 100, '100 g', 'miki mami pancit canton noodles', [384, 14.2, 71.3, 4.44, 3.3, 1.88, 21, 1.18, 84, 244, 35, 1.9, 0]),
+  food('Cocoa powder, unsweetened', 10, '2 tbsp', 'cocoa kakaw tablea', [228, 19.6, 57.9, 13.7, 37, 1.74, 20.9, 8.07, 0, 1524, 128, 13.9, 0]),
   // Vegetables and aromatics
   food('Garlic, raw', 9, '3 cloves', 'bawang ahos', [149, 6.36, 33.1, 0.5, 2.1, 1, 17, 0.089, 0, 401, 181, 1.7, 31.2]),
   food('Onion, raw', 110, '1 medium', 'sibuyas', [40, 1.1, 9.34, 0.1, 1.7, 4.24, 4, 0.042, 0, 146, 23, 0.21, 7.4]),
@@ -112,6 +114,7 @@ export const INGREDIENTS: Food[] = [
   food('Green bell pepper, raw', 119, '1 medium', 'siling pula atsal capsicum', [20, 0.86, 4.64, 0.17, 1.7, 2.4, 3, 0.058, 0, 175, 10, 0.34, 80.4]),
   food('Green chili, raw', 15, '1 piece', 'siling haba sigang sili', [40, 2, 9.46, 0.2, 1.5, 5.1, 7, 0.021, 0, 340, 18, 1.2, 242]),
   food('Red chili, raw', 3, '2 small', 'siling labuyo sili', [40, 1.87, 8.81, 0.44, 1.5, 5.3, 9, 0.042, 0, 322, 14, 1.03, 144]),
+  food('Cucumber, raw', 200, '1 medium', 'pipino', [15, 0.65, 3.63, 0.11, 0.5, 1.67, 1.9, 0.04, 0, 146, 15.4, 0.29, 2.9]),
   food('Eggplant, raw', 150, '1 long', 'talong', [25, 0.98, 5.88, 0.18, 3, 3.53, 2, 0.034, 0, 229, 9, 0.23, 2.2]),
   food('String beans (sitaw), raw', 100, '1 small bundle', 'sitaw batong yardlong', [47, 2.8, 8.35, 0.4, null, null, 4, 0.105, 0, 240, 50, 0.47, 18.8]),
   food('Green beans, raw', 100, '1 cup', 'baguio beans habichuelas', [31, 1.83, 6.97, 0.22, 2.7, 3.26, 6, 0.05, 0, 211, 37, 1.03, 12.2]),

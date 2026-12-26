@@ -8,7 +8,7 @@ import { Macros } from '@/components/Macros';
 import { avoidLabel } from '@/data/contains';
 import { logItems, saveHiddenFits } from '@/db';
 import { r0 } from '@/lib/dates';
-import { DONE_KCAL, findFits, fitNotes, LIGHT, lightFits, MEAL_SLOTS, mealNeed, mealsAfter, nextMeal, type Fit, type Idea, type MealSlot } from '@/lib/fits';
+import { DONE_KCAL, findFits, fitNotes, LIGHT, lightFits, macroList, MEAL_SLOTS, mealNeed, mealsAfter, nextMeal, reached, reachedText, type Fit, type Idea, type MealSlot } from '@/lib/fits';
 import { loadFits, type FitsData } from '@/lib/fitsLoad';
 import { cap, colors, SLOT_COLOR, SLOT_ICON, themed } from '@/theme';
 
@@ -50,6 +50,8 @@ export default function WhatFits() {
 
   const { need, ideas } = plan;
   const { left } = data;
+  // A macro is already reached: the ideas below fill the others.
+  const reach = done ? null : reached(left, data.goals);
   const later = mealsAfter(slot, data.logged);
   const choose = (m: MealSlot) => {
     setPicked(m);
@@ -115,6 +117,16 @@ export default function WhatFits() {
         </View>
       ) : (
         <View style={{ marginBottom: 14 }}>
+          {reach && (
+            <View style={s.note}>
+              <Text style={s.noteTitle}>{gentle ? `These add ${macroList(reach.missing)}` : reachedText(reach, left).title}</Text>
+              <Text style={s.noteText}>
+                {gentle ? 'Pick what you feel like eating.' : `These ideas add the ${macroList(reach.missing)} you still need.`}
+                {/* Extra protein isn't fine for everyone, with kidney disease for example. */}
+                {reach.done.includes('protein') && !gentle && !data.care?.includes('condition') ? ' A bit more protein is fine too.' : ''}
+              </Text>
+            </View>
+          )}
           <Text style={s.need}>
             About {r0(need.kcal).toLocaleString()} kcal{need.protein >= 5 ? ` and ${r0(need.protein)} g protein` : ''} for {slot}
           </Text>
@@ -173,7 +185,7 @@ export default function WhatFits() {
           </View>
           {i.unsure && <Text style={s.unsure}>We don&apos;t know everything in this. Check it for {data.avoid.map(avoidLabel).join(', ')}.</Text>}
           {!done &&
-            fitNotes(i, need, left, data.sodiumToday).map((t) => (
+            fitNotes(i, need, left, data.sodiumToday, reach).map((t) => (
               <Text key={t} style={s.small}>
                 {t}
               </Text>

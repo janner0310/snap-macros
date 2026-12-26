@@ -10,7 +10,7 @@ const ing = (name: string, grams: number) => fromFood(INGREDIENTS.find((f) => f.
 // Ingredient data
 // USDA's own numbers don't follow 4/4/9 here: vinegar's calories come from acid, and lime and
 // moringa use lower factors. Eggplant's fiber and sugar were measured apart from its carbs.
-const USDA_ODD = new Set(['Vinegar, white', 'Lime, raw', 'Moringa leaves (malunggay), raw']);
+const USDA_ODD = new Set(['Vinegar, white', 'Lime, raw', 'Moringa leaves (malunggay), raw', 'Cocoa powder, unsweetened']);
 const names = new Set<string>(FOODS.map((f) => f.name));
 for (const f of INGREDIENTS) {
   ok(!names.has(f.name), 'unique name ' + f.name); names.add(f.name);

@@ -22,7 +22,7 @@ for (const n of EXTRA_NAMES) ok(FOODS.some((f) => f.name === n), 'extra label fo
 const SAYS: [RegExp, Avoid][] = [
   [/\bpork\b|baboy|liempo|chicharon|tocino|longganisa|lechon(?! manok)|\blard\b/, 'pork'], [/\bbeef\b|\bbaka\b/, 'beef'], [/chicken|manok|kambing/, 'meat'],
   [/\bfish\b|\bisda\b|bangus|tilapia|\btuna\b|salmon|sardin/, 'fish'], [/shrimp|hipon|pusit|squid|\bcrab|mussel/, 'shellfish'], [/\begg\b|itlog/, 'egg'],
-  [/\bmilk\b(?! chocolate)|cheese|yogurt|\bbutter\b|condensed|gatas/, 'milk'], [/peanut|\bmani\b/, 'peanut'], [/almond/, 'treenut'], [/\bsoy\b|tofu|tokwa/, 'soy'],
+  [/\bmilk\b(?! chocolate)|cheese|yogurt|\bbutter\b|condensed|gatas/, 'milk'], [/peanut|\bmani\b/, 'peanut'], [/almond(?!iga)|cashew|\bpili\b/, 'treenut'], [/\bsoy\b|tofu|tokwa/, 'soy'],
   [/\bbread\b|tinapay|\bpasta\b|flour, all|burger|pizza|spaghetti/, 'wheat'],
 ];
 const NOT_REALLY: Record<string, Avoid[]> = { 'Coconut milk, canned': ['milk'], 'Ginataang manok': ['milk'], 'Peanut butter': ['milk'] };

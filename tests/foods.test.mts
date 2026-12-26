@@ -7,8 +7,8 @@ for (const f of FOODS) {
   ok(!names.has(f.name), 'unique ' + f.name); names.add(f.name);
   const calc = f.protein * 4 + f.carbs * 4 + f.fat * 9;
   const off = f.kcal > 50 ? Math.abs(calc - f.kcal) / f.kcal : 0;
-  // Beer: most of its calories come from alcohol, which isn't a macro.
-  ok(off < 0.15 || f.name === 'Beer, regular', `macros≈kcal ${f.name}: kcal ${f.kcal} vs ${calc.toFixed(0)} (${(off * 100).toFixed(0)}%)`);
+  // Beer: most of its calories come from alcohol, which isn't a macro. USDA counts corn at under 4 kcal per gram.
+  ok(off < 0.15 || ['Beer, regular', 'Boiled corn (nilagang mais)'].includes(f.name), `macros≈kcal ${f.name}: kcal ${f.kcal} vs ${calc.toFixed(0)} (${(off * 100).toFixed(0)}%)`);
   ok(f.serving > 0 && f.servingLabel.length > 0, 'serving ' + f.name);
 }
 const top = (q: string) => searchFoods(q).slice(0, 3).map((f) => f.name);
@@ -28,13 +28,18 @@ const dish = (n: string) => FOODS.find((f) => f.name === n)!;
 ok(Math.abs((dish('Hotsilog').kcal * 306) / 100 - 613) < 2, 'hotsilog adds up: ' + (dish('Hotsilog').kcal * 306) / 100);
 // Biko: 400 g malagkit (1480) + 600 g gata (1182) + 250 g brown sugar (950) over 1350 g = 268 kcal per 100 g
 ok(dish('Biko').kcal === 268 && dish('Biko').micros!.cholesterol === 0, 'biko adds up: ' + dish('Biko').kcal);
+// The second batch, by the names people type
+for (const [q, n] of [['papaitan', 'Papaitan'], ['bam-i', 'Pancit bam-i'], ['bam i', 'Pancit bam-i'], ['molo', 'Pancit molo'], ['goto', 'Goto'], ['bagnet', 'Bagnet'], ['sinuglaw', 'Sinuglaw'], ['adobo sa gata', 'Chicken adobo sa gata'], ['sinigang na baka', 'Beef sinigang'], ['relyenong bangus', 'Rellenong bangus'], ['tahong', 'tahong'], ['alimango', 'Steamed crab'], ['tokwa sisig', 'Tokwa sisig'], ['sikwate', 'Tsokolate'], ['kasoy', 'Cashew'], ['pili', 'Pili nuts'], ['guyabano', 'Guyabano'], ['nilagang mais', 'Boiled corn'], ['buko pie', 'Buko pie'], ['kalihim', 'Pan de regla'], ['almondigas', 'Almondigas'], ['pipino', 'pipino']]) expect(q, n);
+// Checked by hand: goto = 200 g rice (730) + 300 g tripe (254) + 20 g oil (177) + the rest (16+30+6+9) over 2400 g = 51 kcal per 100 g
+ok(dish('Goto').kcal === 51, 'goto adds up: ' + dish('Goto').kcal);
+ok(dish('Tuna sandwich').kcal === 247 && dish('Melon (cantaloupe)').kcal === 34, 'sandwich and melon');
 // McDonald's totals exact
 const bm = FOODS.find((f) => f.name === "McDonald's Big Mac")!;
 ok(Math.round((bm.kcal * bm.serving) / 100) === 752 && Math.round((bm.protein * bm.serving) / 100) === 29, 'Big Mac per order = official 752 kcal / 29 g P');
 console.log(`${pass}/${pass + fail}`);
 for (const f of FOODS) {
-  // USDA doesn't list sugar for these two fruits, so it stays unknown.
-  ok(f.fiber != null && f.sodium != null && (f.sugar != null || ['Pomelo (suha)', 'Durian'].includes(f.name)), 'has fiber/sugar/sodium: ' + f.name);
+  // USDA doesn't list sugar for these fruits, or fiber and sugar for pili, so they stay unknown.
+  ok((f.fiber != null || f.name === 'Pili nuts') && f.sodium != null && (f.sugar != null || ['Pomelo (suha)', 'Durian', 'Chico', 'Atis', 'Pili nuts'].includes(f.name)), 'has fiber/sugar/sodium: ' + f.name);
   ok(f.protein + f.carbs + f.fat <= 100, 'macros fit in 100 g: ' + f.name);
   ok((f.fiber ?? 0) + (f.sugar ?? 0) <= f.carbs + 0.6, `fiber+sugar ≤ carbs: ${f.name} (${f.fiber}+${f.sugar} vs ${f.carbs})`);
   ok((f.sodium ?? 0) <= 4000, 'sodium plausible ' + f.name);

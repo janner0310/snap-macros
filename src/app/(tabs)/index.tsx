@@ -42,7 +42,7 @@ import { loadCheckIn } from '@/lib/checkinLoad';
 import { coachLine, fiberGoal, SODIUM_LIMIT } from '@/lib/coach';
 import { confirmDestructive } from '@/lib/confirm';
 import { addDays, fromYmd, r0, ymd } from '@/lib/dates';
-import { DONE_KCAL } from '@/lib/fits';
+import { DONE_KCAL, reached, reachedText } from '@/lib/fits';
 import { dayGoals, dayTypeFor, type DayType, type GymPrefs } from '@/lib/gym';
 import { greeting, streak, weekStart } from '@/lib/stats';
 import { firstName } from '@/lib/me';
@@ -97,6 +97,8 @@ export default function Today() {
   const [savedMeals, setSavedMeals] = useState<SavedMeal[]>([]);
   const [name, setName] = useState('');
   // First open: 'welcome' until the welcome flow has been opened; 'finish' while it isn't done and there's no plan.
+  // With an eating disorder, reaching a number isn't cheered.
+  const [gentle, setGentle] = useState(false);
   const [setup, setSetup] = useState<'welcome' | 'finish' | null>(null);
   const { dataVersion } = useSyncStatus(); // reload when a sync brings in changes
   // A newly earned win to celebrate (once), and last week's recap until it's dismissed.
@@ -146,6 +148,7 @@ export default function Today() {
     setWaterPrefs(wp);
     setUnits(me.units);
     setName(firstName(me.name));
+    setGentle(!!profile?.care?.includes('eating_disorder'));
     setSetup(profile ? null : welcome === null ? 'welcome' : welcome === 'seen' ? 'finish' : null);
     setSupps(sp);
     setYesterday(y);
@@ -198,6 +201,10 @@ export default function Today() {
 
   const left = goals.kcal - t.kcal;
   const isToday = date === today;
+  // Once a macro is reached, the card below points to foods that fill the others.
+  const macrosLeft = { kcal: left, protein: goals.protein - t.protein, carbs: goals.carbs - t.carbs, fat: goals.fat - t.fat };
+  const reach = reached(macrosLeft, goals);
+  const fitsCard = reach ? reachedText(reach, macrosLeft, gentle) : null;
   const loggedSet = new Set(logged);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart(date), i));
   const streakDays = streak(logged, today);
@@ -426,9 +433,11 @@ export default function Today() {
                 <Ionicons name="restaurant" size={18} color={colors.accent} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.setupTitle}>What fits my macros?</Text>
+                <Text style={s.setupTitle}>{fitsCard?.title ?? 'What fits my macros?'}</Text>
                 <Text style={s.setupText}>
-                  {left >= DONE_KCAL
+                  {fitsCard
+                    ? fitsCard.text
+                    : left >= DONE_KCAL
                     ? `Ideas for ${r0(left).toLocaleString()} kcal${goals.protein - t.protein >= 5 ? ` and ${r0(goals.protein - t.protein)} g protein` : ''}`
                     : 'If you’re still hungry, tap here'}
                 </Text>

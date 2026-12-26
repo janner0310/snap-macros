@@ -1,7 +1,7 @@
 import { FOODS } from '@/data/foods';
 import * as P from '@/data/pairings';
 import { INGREDIENTS } from '@/data/ingredients';
-import { cleanHidden, DONE_KCAL, findFits, fitNotes, fitOf, lightFits, mealNeed, mealsAfter, misfit, nextMeal, portions, portionText, type FitInput, type MealSlot, type Need } from '@/lib/fits';
+import { cleanHidden, DONE_KCAL, findFits, fitNotes, fitOf, lightFits, mealNeed, mealsAfter, misfit, nextMeal, portions, portionText, reached, reachedText, type FitInput, type MealSlot, type Need } from '@/lib/fits';
 import { foodItem } from '@/lib/meals';
 import { fromFood, type Recipe } from '@/lib/recipes';
 let pass = 0, fail = 0;
@@ -10,7 +10,7 @@ const near = (a: number, b: number, d = 0.5) => Math.abs(a - b) <= d;
 const food = (n: string) => FOODS.find((f) => f.name === n)!;
 
 // Every food named in the pairings exists
-const listed = [P.MAINS, P.PLATES, P.BREAKFAST_PLATES, P.BREAKFAST_MAINS, P.SANDWICH_MAINS, P.SNACK_MAINS, P.SNACKS].flatMap((x) => Object.values(x).flat());
+const listed = [P.MAINS, P.PLATES, P.BREAKFAST_PLATES, P.BREAKFAST_MAINS, P.SANDWICH_MAINS, P.SNACK_MAINS, P.SNACKS, P.LEAN, P.FATTY, P.CARBY].flatMap((x) => Object.values(x).flat());
 const all = new Set([...listed, ...P.VEGETABLES, ...P.FRUITS, ...P.ROOTS, ...P.NOT_WHEN_PREGNANT, ...P.HAS_VEGETABLES, 'White rice, cooked', 'Garlic fried rice (sinangag)', 'Pandesal', 'Whole wheat bread', 'Oats, dry', 'Blueberries', 'Fried egg']);
 for (const n of all) {
   ok(!!food(n), 'in the food list: ' + n);
@@ -118,6 +118,55 @@ ok(!run(left, 1800, 'breakfast', [], { recent: [photo] }).some((i) => i.main ===
 // When the day is done
 const light = lightFits({ eaten: new Set(), hidden: [], avoid: [], sodiumToday: 1500 });
 ok(light.length >= 4 && light.every((i) => i.total.kcal <= 132.1), 'light ideas are light');
+
+// Once a macro is reached
+const goals: Need = { kcal: 2200, protein: 150, carbs: 250, fat: 65 };
+const key = (l: Need, g = goals) => { const r = reached(l, g); return r && `${r.done}>${r.missing}`; };
+ok(key({ kcal: 900, protein: 60, carbs: 100, fat: 25 }) === null, 'nothing reached yet');
+ok(key({ kcal: 600, protein: 7.5, carbs: 100, fat: 20 }) === 'protein>carbs,fat' && key({ kcal: 600, protein: 7.6, carbs: 100, fat: 20 }) === null, 'reached from 95%');
+ok(key({ kcal: 500, protein: 60, carbs: -30, fat: 28 }) === 'carbs>protein,fat' && key({ kcal: 300, protein: 0, carbs: 0, fat: 33 }) === 'protein,carbs>fat', 'over counts as reached');
+ok(key({ kcal: 59, protein: 0, carbs: 50, fat: 10 }) === null && key({ kcal: -200, protein: 0, carbs: 50, fat: 10 }) === null, 'no calories left: nothing to push');
+ok(key({ kcal: 300, protein: 0, carbs: 0, fat: 0 }) === null && key({ kcal: 100, protein: 0, carbs: 11, fat: 4 }) === null, 'nothing useful left to fill');
+ok(key({ kcal: 500, protein: 60, carbs: 0, fat: 30 }, { ...goals, carbs: 0 }) === null, 'a target of 0 is never "reached"');
+const said = (l: Need, gentle = false) => { const t = reachedText(reached(l, goals)!, l, gentle); return `${t.title}|${t.text}`; };
+ok(said({ kcal: 300, protein: 0, carbs: 50, fat: 10 }) === 'Protein reached 💪|You still have 50 g carbs and 10 g fat. See what fits.', 'message: ' + said({ kcal: 300, protein: 0, carbs: 50, fat: 10 }));
+ok(said({ kcal: 150, protein: 0, carbs: 90, fat: 20 }) === 'Protein reached 💪|You have 150 kcal left, best spent on carbs and fat. See what fits.', 'calories come first');
+ok(said({ kcal: 500, protein: 60, carbs: -5, fat: 28 }).startsWith('Carbs reached|'), 'only protein gets the arm');
+ok(!/reached|💪|\d/.test(said({ kcal: 300, protein: 0, carbs: 50, fat: 10 }, true)), 'gentle: no numbers or cheering');
+
+const LAST: MealSlot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
+const after = (l: Need, slot: MealSlot, extra: Partial<FitInput> = {}) => run(l, 2200, slot, LAST.filter((m) => m !== slot), { goals, ...extra });
+for (const [name, l, slot, most] of [
+  ['protein, dinner', { kcal: 600, protein: 0, carbs: 100, fat: 20 }, 'dinner', 'cf'],
+  ['protein, lunch', { kcal: 700, protein: -20, carbs: 100, fat: 32 }, 'lunch', 'cf'],
+  ['protein, breakfast', { kcal: 500, protein: 0, carbs: 80, fat: 18 }, 'breakfast', 'cf'],
+  ['protein, snack', { kcal: 300, protein: 0, carbs: 50, fat: 10 }, 'snack', 'cf'],
+  ['carbs, dinner', { kcal: 500, protein: 60, carbs: 0, fat: 28 }, 'dinner', 'pf'],
+  ['fat, dinner', { kcal: 500, protein: 45, carbs: 80, fat: 0 }, 'dinner', 'pc'],
+  ['protein and carbs, snack', { kcal: 180, protein: 0, carbs: 0, fat: 20 }, 'snack', 'f'],
+  ['protein and fat, dinner', { kcal: 320, protein: -10, carbs: 80, fat: -3 }, 'dinner', 'c'],
+  ['carbs and fat, snack', { kcal: 160, protein: 40, carbs: 0, fat: 0 }, 'snack', 'p'],
+  ['little left', { kcal: 150, protein: 0, carbs: 90, fat: 20 }, 'snack', 'cf'],
+] as [string, Need, MealSlot, string][]) {
+  const r = after(l, slot);
+  ok(r.length >= 3 && r.every((i) => i.total.kcal <= l.kcal + 10), `${name} reached: ${r.length} ideas, within the calories left`);
+  // What the first ideas are made of, in calories
+  for (const i of r.slice(0, 3)) {
+    const filled = (most.includes('p') ? i.total.protein * 4 : 0) + (most.includes('c') ? i.total.carbs * 4 : 0) + (most.includes('f') ? i.total.fat * 9 : 0);
+    ok(filled >= i.total.kcal * 0.7, `${name} reached: ${i.parts.map((p) => p.name).join(' + ')} is mostly what's missing`);
+  }
+}
+const pro = { kcal: 300, protein: 0, carbs: 50, fat: 10 };
+const yogurt = after(pro, 'snack').find((i) => i.main === 'Greek yogurt, nonfat plain' && i.parts.length === 1);
+ok(!yogurt || yogurt.fit !== 'great', 'plain yogurt is no great fit once protein is done');
+ok(after({ kcal: 600, protein: 0, carbs: 100, fat: 20 }, 'dinner').slice(0, 3).every((i) => i.parts.some((p) => p.name === 'White rice, cooked')), 'dinner is still a meal, not a snack');
+ok(!after(pro, 'snack', { avoid: ['milk', 'peanut', 'treenut'] }).some((i) => i.parts.some((p) => /Milk|cheese|Peanut|Almond|Pili|Cashew/.test(p.name))), 'filters still count');
+ok(!after(pro, 'snack', { hidden: ['Apple'] }).some((i) => i.parts.some((p) => p.name === 'Apple')), 'hidden foods stay hidden');
+ok(JSON.stringify(run(left, 1800, 'lunch', ['breakfast'], { goals: { kcal: 1800, protein: 150, carbs: 180, fat: 60 } })) === JSON.stringify(run(left, 1800, 'lunch', ['breakfast'])), 'nothing changes before that');
+ok(JSON.stringify(lightFits({ eaten: new Set(), hidden: [], avoid: [], sodiumToday: 1500, goals: { ...goals, fat: 100 } } as Parameters<typeof lightFits>[0])) === JSON.stringify(light), 'light ideas ignore the targets');
+const rl = { kcal: 300, protein: 0, carbs: 50, fat: 10 };
+const rn = fitNotes({ total: { kcal: 250, protein: 4, carbs: 27, fat: 10, sodium: 50 } }, rl, rl, 500, reached(rl, goals));
+ok(rn.join('|') === 'Covers the 10 g fat you have left|Adds 27 of the 50 g carbs you have left', 'reached notes: ' + rn.join('|'));
 
 // Notes
 const notes = fitNotes({ total: { kcal: 600, protein: 40, carbs: 80, fat: 30, sodium: 1500 } }, need, { kcal: 600, protein: 50, carbs: 60, fat: 18 }, 900);
