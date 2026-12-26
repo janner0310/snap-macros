@@ -42,7 +42,7 @@ export function HabitLinks() {
         color={colors.accent}
         bg={colors.accentSoft}
         title="Reminders"
-        detail={!remindersSupported ? 'Work in the phone app' : on ? `${on} on` : 'Off'}
+        detail={!remindersSupported ? 'Not in the web version' : on ? `${on} on` : 'Off'}
         onPress={() => router.push('/reminders')}
       />
       <View style={s.divider} />

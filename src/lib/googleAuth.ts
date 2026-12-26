@@ -1,8 +1,10 @@
 // "Continue with Google": Supabase's browser sign-in flow. The sign-in page opens in
-// an in-app browser, Google sends the user back to snapmacros://auth-callback (or
-// /auth-callback on web), and the returned code is exchanged for a session.
+// an in-app browser, Google sends the user back to snapmacros://auth-callback, and the
+// returned code is exchanged for a session. On web the page itself goes to Google and comes
+// back to /auth-callback, because Safari blocks windows opened after a wait.
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import { isWeb } from '@/lib/browser';
 import { supabase } from '@/lib/supabase';
 
 export const authRedirectUrl = () => Linking.createURL('auth-callback');
@@ -88,6 +90,10 @@ export async function signInWithGoogle(): Promise<GoogleResult> {
         ? 'Google sign-in is not turned on yet for this app. Use email for now.'
         : msg || "Couldn't start Google sign-in.",
     };
+  }
+  if (isWeb) {
+    globalThis.location.assign(data.url);
+    return { ok: false, cancelled: true, message: '' }; // the page is leaving
   }
   const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (res.type !== 'success') return { ok: false, cancelled: true, message: '' };

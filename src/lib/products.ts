@@ -96,7 +96,8 @@ export async function lookupBarcode(db: SQLiteDatabase, barcode: string): Promis
   const timer = setTimeout(() => ctrl.abort(), 10000);
   try {
     const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}?fields=${FIELDS}`, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+      // Browsers name themselves, and Safari would ask the server's permission to send another name.
+      headers: { ...(typeof document !== 'undefined' ? null : { 'User-Agent': USER_AGENT }), Accept: 'application/json' },
       signal: ctrl.signal,
     });
     if (res.status === 404) return { status: 'not_found' };

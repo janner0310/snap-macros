@@ -70,6 +70,15 @@ The iPhone app is set up (app ID `com.jannerous.snapmacros`, iPhone only, no exp
 3. Build: `npx eas-cli@latest build --profile production --platform ios` (sign in with your Apple account when asked; EAS creates the certificates and turns on the Sign in with Apple capability).
 4. Upload to TestFlight: `npx eas-cli@latest submit --platform ios`. Then add testers in App Store Connect -> TestFlight; they install the free TestFlight app.
 
+## Web version (free, for iPhones without TestFlight)
+The same app runs in Safari and can be added to the Home Screen. It has no reminders, progress photos or offline photo recognition. Barcode scanning needs a connection the first time. The food log is saved in the browser, so sign in to back it up.
+1. Build it: `npx expo export --platform web` (uses the Supabase settings in `.env.local`).
+2. Put it online: `npx eas-cli@latest deploy --prod` (EAS Hosting, free plan). The first time, it asks for a name; the address becomes `https://<name>.expo.app`.
+3. In Supabase, open **Authentication -> URL Configuration** and add `https://<name>.expo.app/**` to the **Redirect URLs**, or email links won't open the web version.
+4. On the iPhone, open the address in Safari and follow the steps on screen.
+
+Repeat steps 1 and 2 to update it. To try a build first, run step 2 without `--prod`. The page settings, icons and Home Screen name are in `public/`, and `src/components/WebGate.web.tsx` handles the Home Screen steps and using one tab at a time.
+
 ## Updates without a new build
 Builds made from this version on check for over-the-air updates when they open (EAS Update) and use them the next time they start. Only JavaScript changes (screens, text, logic) can be sent this way; adding a library with native code, or changing app.json plugins or icons, still needs a new build. The runtime version is a fingerprint of the native code, so an update only reaches builds it can run on.
 

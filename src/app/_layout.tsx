@@ -1,25 +1,23 @@
 import { Stack } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
-import * as WebBrowser from 'expo-web-browser';
 import { ReminderManager } from '@/components/ReminderManager';
 import { SyncManager } from '@/components/SyncManager';
 import { ThemeRoot } from '@/components/ThemeRoot';
+import { WebGate } from '@/components/WebGate';
 import { migrate } from '@/db';
 import { colors } from '@/theme';
 
-// On web, Google sign-in opens in a popup that loads this app at /auth-callback; this
-// hands the result back to the main window and closes the popup. No-op on phones.
-WebBrowser.maybeCompleteAuthSession();
-
 export default function RootLayout() {
   return (
-    <SQLiteProvider databaseName="snapmacros.db" onInit={migrate}>
-      <SyncManager />
-      <ReminderManager />
-      <ThemeRoot>
-        <AppStack />
-      </ThemeRoot>
-    </SQLiteProvider>
+    <WebGate>
+      <SQLiteProvider databaseName="snapmacros.db" onInit={migrate}>
+        <SyncManager />
+        <ReminderManager />
+        <ThemeRoot>
+          <AppStack />
+        </ThemeRoot>
+      </SQLiteProvider>
+    </WebGate>
   );
 }
 

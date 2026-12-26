@@ -79,7 +79,7 @@ export default function Reminders() {
       {off && (
         <View style={s.warn}>
           <Ionicons name="phone-portrait-outline" size={18} color={colors.ink} />
-          <Text style={s.warnText}>Reminders work in the Snap Macros phone app. Open it on your phone to turn them on.</Text>
+          <Text style={s.warnText}>Reminders aren&apos;t in the web version. They need the Snap Macros app installed on your phone.</Text>
         </View>
       )}
       {!off && (blocked || perm === 'denied') && (

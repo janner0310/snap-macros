@@ -20,6 +20,7 @@ import { SignInButton } from '@/components/SignInButton';
 import { addEntry, addPendingPhoto, getPendingPhoto, newId, removePendingPhoto } from '@/db';
 import { aiErrorMessage, analyzeFood, type AiResult } from '@/lib/ai';
 import { aiReady } from '@/lib/aiCall';
+import { isWeb } from '@/lib/browser';
 import { cloudConfigured } from '@/lib/supabase';
 import { useSyncStatus } from '@/lib/sync';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
@@ -153,7 +154,8 @@ export default function PhotoScreen() {
       }
       // Offline: fall back to the phone's own model.
       if (out.error === 'offline' && base64 && (await tryOnDevice(true))) return;
-      const canQueue = out.error === 'offline' && !!base64 && !photo.current.pendingId;
+      // Browsers have nowhere to keep the photo for later.
+      const canQueue = !isWeb && out.error === 'offline' && !!base64 && !photo.current.pendingId;
       setState({ kind: 'error', message: aiErrorMessage(out.error, out.detail), canQueue, canRetry: !['no_key', 'signin', 'expired', 'quota'].includes(out.error) && (!!base64 || !!description), signIn: out.error === 'signin' });
     },
     [tryOnDevice],
@@ -323,7 +325,9 @@ export default function PhotoScreen() {
             <Text style={s.hint}>
               {onDevice
                 ? 'Works offline: your phone recognizes the dish and suggests a typical portion.'
-                : 'Photos taken offline are saved and analyzed when you\u2019re back online.'}
+                : isWeb
+                  ? 'Photos need an internet connection to be analyzed.'
+                  : 'Photos taken offline are saved and analyzed when you\u2019re back online.'}
             </Text>
             {aiReady() && (
               <View style={s.privacy}>

@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type TextInputIns
 import { FormScroll } from '@/components/Keyboard';
 import { PasswordInput } from '@/components/AuthForm';
 import { checkNewPassword, friendlyAuthError, passwordHint } from '@/lib/authForm';
+import { isInstalled, isIosBrowser, takeSignInLink } from '@/lib/browser';
 import { sessionFromUrl } from '@/lib/googleAuth';
 import { supabase } from '@/lib/supabase';
 import { colors, themed } from '@/theme';
@@ -32,6 +33,11 @@ export default function Password() {
     let alive = true;
     (async () => {
       if (!supabase) return { stage: 'problem' as const, problem: 'Cloud backup is not available in this version of the app.', link: false };
+      const link = takeSignInLink('/password');
+      if (link) {
+        const res = await sessionFromUrl(link);
+        return res.ok ? { stage: 'form' as const, problem: '', link: true } : { stage: 'problem' as const, problem: friendlyAuthError(res.message).text, link: true };
+      }
       if (linkError) return { stage: 'problem' as const, problem: friendlyAuthError(linkError).text, link: true };
       if (code) {
         const res = await sessionFromUrl(`${Linking.createURL('password')}?code=${encodeURIComponent(code)}`);
@@ -154,7 +160,10 @@ export default function Password() {
         <View style={s.center}>
           <Ionicons name="checkmark-circle" size={48} color={colors.accent} />
           <Text style={s.title}>Password updated</Text>
-          <Text style={[s.body, { textAlign: 'center' }]}>You&apos;re signed in, and your log keeps backing up.</Text>
+          <Text style={[s.body, { textAlign: 'center' }]}>{fromLink && isIosBrowser && !isInstalled
+              ? 'If you added Snap Macros to your Home Screen, open it there and sign in with your new password.'
+              : 'You’re signed in, and your log keeps backing up.'}
+          </Text>
           <Pressable style={s.btn} onPress={toAccount} accessibilityRole="button">
             <Text style={s.btnText}>Done</Text>
           </Pressable>

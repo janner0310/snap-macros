@@ -235,8 +235,8 @@ export default function Body() {
       ) : !photosSupported ? (
         <View style={s.card}>
           <Ionicons name="phone-portrait-outline" size={22} color={colors.mute} />
-          <Text style={[s.cardTitle, { marginTop: 8 }]}>Progress photos work in the phone app</Text>
-          <Text style={s.small}>Photos are kept privately on your phone, so they can&apos;t be added in this preview.</Text>
+          <Text style={[s.cardTitle, { marginTop: 8 }]}>Progress photos aren&apos;t in the web version</Text>
+          <Text style={s.small}>They need the Snap Macros app installed on your phone. Measurements work here.</Text>
         </View>
       ) : (
         <>

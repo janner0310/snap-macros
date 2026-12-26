@@ -17,6 +17,7 @@ import { KeyboardView, RevealScroll } from '@/components/Keyboard';
 import { addEntry, newId, saveProduct, type Product } from '@/db';
 import { scaleMicrosJson } from '@/lib/micros';
 import { defaultSlot, r0, r1, ymd } from '@/lib/dates';
+import { isWeb } from '@/lib/browser';
 import { lookupBarcode } from '@/lib/products';
 import { colors, SLOTS, type Slot, themed } from '@/theme';
 
@@ -121,7 +122,7 @@ export default function Scan() {
         <Ionicons name="barcode-outline" size={64} color={colors.accent} />
         <Text style={s.permTitle}>Scan food barcodes</Text>
         <Text style={s.permText}>Snap Macros needs the camera to read barcodes. Photos are not taken or saved.</Text>
-        {permission.canAskAgain ? (
+        {permission.canAskAgain || isWeb ? (
           <Pressable style={s.btn} onPress={requestPermission}>
             <Text style={s.btnText}>Allow camera</Text>
           </Pressable>

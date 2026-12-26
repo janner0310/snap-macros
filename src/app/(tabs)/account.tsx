@@ -127,7 +127,12 @@ export default function Account() {
         go,
       );
     };
-    if (Platform.OS === 'web') return void keep();
+    // Alert buttons don't work in a browser, so ask with two yes/no questions there.
+    if (Platform.OS === 'web') {
+      if (!window.confirm('Sign out of Snap Macros?')) return;
+      const off = window.confirm('Also remove your log from this browser? Choose this if other people use it. Your log is backed up and comes back when you sign in.\n\nOK = remove it\nCancel = keep it here');
+      return void (off ? remove() : keep());
+    }
     Alert.alert('Sign out?', 'Keep your log on this phone, or remove it if other people use this phone. It’s backed up either way and comes back when you sign in.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove from phone', style: 'destructive', onPress: () => void remove() },

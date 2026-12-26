@@ -25,7 +25,7 @@ const FIELDS: { key: keyof Goals; label: string; unit: string }[] = [
 
 const GOAL_NAME = { lose: 'Lose fat', maintain: 'Maintain weight', gain: 'Build muscle' } as const;
 
-const notify = (msg: string) => (Platform.OS === 'web' ? undefined : Alert.alert(msg));
+const notify = (msg: string) => (Platform.OS === 'web' ? window.alert(msg) : Alert.alert(msg));
 
 export default function GoalsScreen() {
   const db = useSQLiteContext();

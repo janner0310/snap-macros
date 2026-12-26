@@ -5,6 +5,7 @@ import * as Linking from 'expo-linking';
 import { useRef, useState, type Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 import { checkAuth, friendlyAuthError, passwordHint, type AuthAction, type AuthMode } from '@/lib/authForm';
+import { isWeb } from '@/lib/browser';
 import { authRedirectUrl } from '@/lib/googleAuth';
 import { supabase } from '@/lib/supabase';
 import { colors, themed } from '@/theme';
@@ -50,7 +51,7 @@ export function AuthForm({ disabled }: { disabled?: boolean }) {
         // With email confirmation on, Supabase answers an existing address with an empty identity list.
         else if (data.user && data.user.identities?.length === 0) fail('User already registered');
         else if (!data.session) {
-          setNote({ text: `Almost done! We sent a link to ${e}. Open it on this phone to confirm your account.`, kind: 'ok', action: 'resend' });
+          setNote({ text: `Almost done! We sent a link to ${e}. ${isWeb ? 'Open it to confirm your account, then come back here and sign in.' : 'Open it on this phone to confirm your account.'}`, kind: 'ok', action: 'resend' });
           setPassword('');
           setConfirm('');
         } else {
@@ -60,7 +61,7 @@ export function AuthForm({ disabled }: { disabled?: boolean }) {
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(e, { redirectTo: Linking.createURL('password') });
         if (error) fail(error.message);
-        else setNote({ text: `If there's an account for ${e}, a reset link is on its way. Open it on this phone.`, kind: 'ok' });
+        else setNote({ text: `If there's an account for ${e}, a reset link is on its way. ${isWeb ? 'Open it to choose a new password, then come back here and sign in.' : 'Open it on this phone.'}`, kind: 'ok' });
       }
     } catch {
       fail('network');
