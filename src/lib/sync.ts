@@ -120,7 +120,7 @@ async function syncEntries(db: SQLiteDatabase, userId: string) {
       if (!remoteWins(e.updated_at, local?.updated_at)) continue;
       await db.runAsync(
         `INSERT OR REPLACE INTO entries (id, date, ts, slot, name, grams, kcal, protein, carbs, fat, source, fiber, sugar, sodium, micros, updated_at, deleted, dirty)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
         [e.id, e.date, e.ts, e.slot, e.name, e.grams, e.kcal, e.protein, e.carbs, e.fat, e.source, e.fiber, e.sugar, e.sodium, e.micros, e.updated_at, e.deleted],
       );
       changed++;
@@ -168,7 +168,7 @@ async function syncProducts(db: SQLiteDatabase, userId: string) {
       if (!remoteWins(p.updated_at, local?.updated_at)) continue;
       await db.runAsync(
         `INSERT OR REPLACE INTO products (barcode, name, brand, kcal, protein, carbs, fat, serving, servingLabel, source, fetchedAt, fiber, sugar, sodium, micros, updated_at, dirty)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
         [p.barcode, p.name, p.brand, p.kcal, p.protein, p.carbs, p.fat, p.serving, p.servingLabel, p.source, p.fetchedAt, p.fiber, p.sugar, p.sodium, p.micros, p.updated_at],
       );
       changed++;
